@@ -1,0 +1,52 @@
+[
+  {
+    "longSoId": "1",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Hà Bá Thủy Quan",
+    "lslang": "songngu",
+    "kind": "html+meta",
+    "pages": 1,
+    "htmlLength": 625971,
+    "outSha256": "ae6c711aa495e1230805927d139b9d1fdc945ce4c0f67e20a675b14993c57a95"
+  },
+  {
+    "longSoId": "248",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Hà Bá Thủy Quan",
+    "lslang": "nom",
+    "kind": "html+meta",
+    "pages": 1,
+    "htmlLength": 236606,
+    "outSha256": "9d2ab98fc0832fba52afa026394d905560114f3393894b2d6c9b9b49a05ac706"
+  },
+  {
+    "longSoId": "732",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Cầu Công Danh",
+    "lslang": "qn",
+    "kind": "string",
+    "pages": 1,
+    "htmlLength": 3824,
+    "outSha256": "aa65e0a4796f39e4c6841e985cfe760e3fd5803bfcf5d3d43a3d5524b6d8fef8"
+  },
+  {
+    "longSoId": "100",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Sám Hối Thổ Thần",
+    "lslang": "songngu",
+    "kind": "html+meta",
+    "pages": 1,
+    "htmlLength": 589552,
+    "outSha256": "2e6fcadf07c2996a08ce424a3a02450147f41f09ced09adff8911e2460f9dcba"
+  },
+  {
+    "longSoId": "10",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Giao Thừa Ngoài Trời",
+    "lslang": "songngu",
+    "kind": "html+meta",
+    "pages": 1,
+    "htmlLength": 618832,
+    "outSha256": "d90957957381eae78eebb5c3fddf9a5028a987f6e1892039c20ad056f5d96f04"
+  }
+]

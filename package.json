@@ -1,0 +1,43 @@
+{
+  "name": "vls247",
+  "version": "0.1.0-p0",
+  "private": true,
+  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P0: engine port + golden test.",
+  "//": "no \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build:engine": "node packages/engine/build.mjs",
+    "test:golden": "node packages/engine/build.mjs && node tests/golden/render.mjs",
+    "golden:ref": "node scripts/golden-ref.mjs"
+  },
+  "dependencies": {
+    "chevrotain": "3.0.1",
+    "dotenv": "^8.6.0",
+    "elasticsearch": "^15.5.0",
+    "fast-levenshtein": "^2.0.6",
+    "hashids": "^2.2.10",
+    "html-minifier": "^3.5.21",
+    "js-yaml": "^3.14.1",
+    "libphonenumber-js": "^1.9.48",
+    "licham": "^1.1.0",
+    "lodash": "^4.17.21",
+    "mkdirp": "^1.0.4",
+    "moment-timezone": "^0.5.34",
+    "mongoose": "^5.13.20",
+    "mongoose-elasticsearch-xp": "^5.8.0",
+    "mongoose-explain": "^0.2.2",
+    "node-cache": "^5.1.2",
+    "opentype.js": "^1.3.4",
+    "pubsub-js": "^1.9.4",
+    "source-map-support": "^0.5.21",
+    "spliddit": "^2.1.1",
+    "tracer": "^1.3.0",
+    "uuid": "^3.4.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5"
+  }
+}

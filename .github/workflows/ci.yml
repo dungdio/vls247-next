@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build:engine
+      # Golden test cần MongoDB mẫu + font của bản cài cũ (không có trong repo) -> chạy local, xem README.
+      - name: engine bundle contract
+        run: |
+          node -e "
+          const e = require('./packages/engine/dist/engine.cjs');
+          const need = ['init', 'render', 'describe', 'disconnect'];
+          const missing = need.filter((k) => typeof e[k] !== 'function');
+          if (missing.length) { console.error('missing exports:', missing.join(',')); process.exit(1); }
+          const d = e.describe('<div>x</div>');
+          if (d.kind !== 'string' || d.htmlLength !== 12) { console.error('describe broke', JSON.stringify(d)); process.exit(1); }
+          console.log('engine contract ok');
+          "

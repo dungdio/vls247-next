@@ -1,0 +1,14 @@
+node_modules/
+packages/engine/dist/
+packages/engine/vendor/**/node_modules/
+
+# Dữ liệu/thư viện không commit (bản quyền + dung lượng)
+fonts/
+data/
+*.gz
+*.rar
+*.zip
+
+.env
+*.log
+analysis/
