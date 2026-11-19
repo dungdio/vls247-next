@@ -21,23 +21,22 @@ import values from 'lodash/values';
 import mapValues from 'lodash/mapValues';
 import util from 'util';
 import Engine from '../vlstpl_engine/engine';
-import { read as readLongsoById } from '../models/LongSo';
-import {
-    read as readKhachhangById,
-    countNoTinChuPrintable,
-    readCustomerHasTienMaKinh
-} from '../models/KhachHang';
-import { readWithXHGT as readTinchuPopById } from '../models/TinChu';
-import { readDccHasPopulation as readDCCPopById } from '../models/DiaChiCung';
-import { readTtcHasPopulation as readTTCPopById } from '../models/ThongTinCung';
-import { readCtHasPopulation as readChinhtienPopById } from '../models/ChinhTien';
-import { readGtHasPopulation as readGiatienPopById } from '../models/GiaTien';
-import {
-    loadSettings,
-    read as readSoSetings,
-    getThayCung
-} from '../models/SettingsSo';
-import { readByShortUID } from '../models/LiemLuatSo';
+// Dữ liệu lấy qua seam `data/access` (mặc định trỏ legacy models, có thể inject).
+import { access } from '../data/access';
+
+const readLongsoById = (...args) => access.readLongsoById(...args);
+const readKhachhangById = (...args) => access.readKhachhangById(...args);
+const countNoTinChuPrintable = (...args) => access.countNoTinChuPrintable(...args);
+const readCustomerHasTienMaKinh = (...args) => access.readCustomerHasTienMaKinh(...args);
+const readTinchuPopById = (...args) => access.readTinchuPopById(...args);
+const readDCCPopById = (...args) => access.readDCCPopById(...args);
+const readTTCPopById = (...args) => access.readTTCPopById(...args);
+const readChinhtienPopById = (...args) => access.readChinhtienPopById(...args);
+const readGiatienPopById = (...args) => access.readGiatienPopById(...args);
+const loadSettings = (...args) => access.loadSettings(...args);
+const readSoSetings = (...args) => access.readSoSetings(...args);
+const getThayCung = (...args) => access.getThayCung(...args);
+const readByShortUID = (...args) => access.readByShortUID(...args);
 import * as Tags from '../vlstpl_engine/constant';
 import common, { convertTen, convertModernAddress, convertAddress, convertDiaChi } from './common';
 import Translator from '../translator/general';

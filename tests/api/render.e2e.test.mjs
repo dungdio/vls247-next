@@ -1,0 +1,82 @@
+/**
+ * E2E: API -> engine -> vls2 (dữ liệu đã migrate). Chỉ chạy khi có VLS_FONTS_DIR,
+ * vì engine cần font Hán–Nôm để render.
+ *
+ * Chạy: VLS_FONTS_DIR=<...> node --test tests/api/render.e2e.mjs
+ */
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+const URI = process.env.VLS_TEST_URI || 'mongodb://127.0.0.1:7102/vls2';
+const FONTS = process.env.VLS_FONTS_DIR;
+const FAMILY = '5e77f928cbd52004309293d1';
+const TEMPLATE = 1;
+const EMAIL = 'e2e@vls.local';
+
+const skip = FONTS ? false : 'cần VLS_FONTS_DIR để render';
+
+const { connect } = await import('../../packages/api/src/db.mjs');
+const { buildApp } = await import('../../packages/api/src/app.mjs');
+const engine = require('../../packages/engine/dist/engine.cjs');
+
+let db, app, access, token;
+
+before(async () => {
+    if (skip) return;
+    process.env.VLS_DEFAULT_TENANT = 'legacy';
+    db = await connect(URI);
+    access = await engine.createModelsAccess({ uri: URI });
+    await engine.init({ access });
+    await db.collections.users.deleteMany({ email: EMAIL });
+    app = buildApp({ db, engine, jwtSecret: 'e2e-secret' });
+    await app.ready();
+});
+
+after(async () => {
+    if (skip) return;
+    if (db) await db.collections.users.deleteMany({ email: EMAIL });
+    if (app) await app.close();
+    if (access) await access.close();
+    if (db) await db.close();
+});
+
+const auth = () => ({ authorization: `Bearer ${token}` });
+
+test('engine render đúng qua API với dữ liệu đã migrate', { skip }, async () => {
+    const reg = await app.inject({
+        method: 'POST', url: '/v1/auth/register',
+        payload: { email: EMAIL, password: 'matkhau123' },
+    });
+    assert.equal(reg.statusCode, 201);
+    token = reg.json().token;
+
+    const tpl = await app.inject({ method: 'GET', url: `/v1/templates/${TEMPLATE}`, headers: auth() });
+    assert.equal(tpl.statusCode, 200);
+    assert.equal(tpl.json().name, 'Hà Bá Thủy Quan');
+
+    const hh = await app.inject({ method: 'GET', url: `/v1/households/${FAMILY}`, headers: auth() });
+    assert.equal(hh.statusCode, 200);
+
+    const res = await app.inject({
+        method: 'POST', url: '/v1/render/preview', headers: auth(),
+        payload: { templateId: TEMPLATE, householdId: FAMILY },
+    });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.lsname, 'Hà Bá Thủy Quan');
+    assert.equal(body.kind, 'html+meta');
+    assert.equal(body.htmlLength, 625971);
+    assert.match(body.html, /<div/);
+});
+
+test('render mẫu không tồn tại -> 404 (không lộ dữ liệu tenant khác)', { skip }, async () => {
+    const res = await app.inject({
+        method: 'POST', url: '/v1/render/preview', headers: auth(),
+        payload: { templateId: 999777, householdId: FAMILY },
+    });
+    assert.equal(res.statusCode, 404);
+    assert.equal(res.json().error.code, 'NOT_FOUND');
+});

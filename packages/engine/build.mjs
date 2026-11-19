@@ -18,7 +18,7 @@ const external = [
 mkdirSync('packages/engine/dist', { recursive: true });
 
 await build({
-    entryPoints: ['packages/engine/src/index.js'],
+    entryPoints: ['packages/engine/entry.js'],
     bundle: true,
     platform: 'node',
     target: 'node18',

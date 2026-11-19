@@ -1,0 +1,54 @@
+/**
+ * DTO: biên giới API <-> dữ liệu. Không document Mongo nào ra khỏi tầng này, nên
+ * đổi schema nội bộ/legacy không phá hợp đồng API.
+ */
+
+const iso = (v) => {
+    if (!v) return null;
+    const d = v instanceof Date ? v : new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+const str = (v) => (v === undefined || v === null ? '' : String(v));
+
+export const userDto = (u) => ({
+    id: String(u._id),
+    email: u.email,
+    tenantId: u.tenantId,
+    role: u.role,
+});
+
+export const householdDto = (h) => ({
+    id: String(h._id),
+    name: str(h.name),
+    address: str(h.address),
+    groupIds: (h.groupIds || []).map(String),
+    active: h.active !== false,
+    personCount: h.personCount || 0,
+    createdAt: iso(h.createdAt),
+    updatedAt: iso(h.updatedAt),
+});
+
+export const personDto = (p) => ({
+    id: String(p._id),
+    householdId: p.householdId ? String(p.householdId) : null,
+    name: { qn: str(p.name && p.name.qn), nom: str(p.name && p.name.nom) },
+    nameRaw: str(p.nameRaw),
+    role: str(p.role),
+    isHead: !!p.isHead,
+    printable: p.printable !== false,
+    active: p.active !== false,
+    gender: { qn: str(p.gender && p.gender.qn), nom: str(p.gender && p.gender.nom) },
+    birth: { y: str(p.birth && p.birth.y), m: str(p.birth && p.birth.m), d: str(p.birth && p.birth.d) },
+    tuoiChuoc: p.tuoiChuoc === undefined ? null : p.tuoiChuoc,
+});
+
+export const templateDto = (t) => ({
+    id: String(t._id),
+    name: str(t.name),
+    lang: str(t.lang),
+    kind: str(t.kind),
+    shortUID: str(t.shortUID),
+    placeholdersCount: t.placeholdersCount || (t.placeholders || []).length,
+    placeholders: (t.placeholders || []).map(str),
+});

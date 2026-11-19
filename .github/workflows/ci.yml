@@ -16,15 +16,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:engine
+
       # Golden test cần MongoDB mẫu + font của bản cài cũ (không có trong repo) -> chạy local, xem README.
+      # API test cần mongod + dữ liệu migrate -> cũng chạy local.
+
+      - name: syntax check (mjs)
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            node --check "$f" || { echo "SYNTAX FAIL: $f"; fail=1; }
+          done < <(git ls-files '*.mjs')
+          exit $fail
+
       - name: engine bundle contract
         run: |
           node -e "
           const e = require('./packages/engine/dist/engine.cjs');
-          const need = ['init', 'render', 'describe', 'disconnect'];
+          const need = ['init', 'render', 'describe', 'html', 'createModelsAccess'];
           const missing = need.filter((k) => typeof e[k] !== 'function');
           if (missing.length) { console.error('missing exports:', missing.join(',')); process.exit(1); }
           const d = e.describe('<div>x</div>');
           if (d.kind !== 'string' || d.htmlLength !== 12) { console.error('describe broke', JSON.stringify(d)); process.exit(1); }
-          console.log('engine contract ok');
+          if (e.html({ html: '<b>1</b>' }) !== '<b>1</b>') { console.error('html() broke'); process.exit(1); }
+          if (e.html('<i>2</i>') !== '<i>2</i>') { console.error('html() broke on string'); process.exit(1); }
+          let threw = false;
+          e.init({ access: {} }).then(() => {}, () => { threw = true; }).then(() => {
+            if (!threw) { console.error('init phải từ chối access thiếu hàm'); process.exit(1); }
+            console.log('engine contract ok');
+          });
           "

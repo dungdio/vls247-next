@@ -8,48 +8,56 @@ Muốn chạy golden test phải trỏ tới bản cài cũ trên máy.
 
 ## Trạng thái
 
-**P0 — engine + golden test.** Engine cũ chạy được headless (không cần Electron) và render ra
-đúng byte-for-byte so với bản gốc trên 5 template mẫu (tradition + modern).
+**P0 — engine + golden test.** Engine cũ chạy headless (không cần Electron) và render đúng
+byte-for-byte so với bản gốc trên 5 template mẫu (tradition + modern).
 
-Chưa làm: PDF/print (P2), API (P1), UI (P3), mobile (P4), schema mới (P1).
+**P1 — engine DI + Fastify API + auth + migration.** Engine nhận dữ liệu qua `access` injection
+(không biết URI/Mongoose), API có JWT auth + tenant scoping, `vls` migrate sang `vls2` idempotent
+và render trên `vls2` vẫn khớp 5/5 baseline. Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
+
+Chưa làm: PDF/print (P2), UI (P3), mobile (P4), read-model thuần thay Document legacy (P2).
 
 ## Cấu trúc
 
 ```
 packages/engine/
   vendor/server/     # 160 file port từ src\server của bản cũ (nguồn sự thật để so)
-  src/index.js       # adapter: init / render / describe / disconnect
+  vendor/server/data/access.js  # seam dữ liệu: ACCESS_KEYS + setAccess()
+  src/index.js       # adapter: init({access}) / render / describe / html
+  src/access/models.js          # createModelsAccess({uri}) — impl mặc định
   build.mjs          # esbuild -> dist/engine.cjs
-tests/golden/
-  expected.json      # baseline sinh từ CHÍNH app gốc
-  render.mjs         # so sha256(worships) + lsname + kind + htmlLength
-scripts/golden-ref.mjs  # sinh lại baseline từ bản cài cũ
-docs/                   # (ở repo cũ) RE + kiến trúc
+packages/api/src/    # Fastify: app / db / password / dto / server
+tests/golden/        # expected.json (baseline từ app gốc) + render.mjs
+tests/api/           # contract test (node:test + fastify.inject) + e2e render
+scripts/migrate.mjs  # vls (read-only) -> vls2: render store + domain + integrity
+scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ
+docs/P1.md           # API contract, migration, rollback, bằng chứng kiểm chứng
 ```
 
-## Chạy golden test
-
-Cần: MongoDB đang chạy với DB mẫu (`vlsdb.gz` restore sẵn), và thư mục `fonts` của bản cài cũ.
+## Chạy
 
 ```powershell
-npm install
+npm ci
+npm run build:engine
+
 $env:VLS_FONTS_DIR = 'D:\VietLac\VLSo247\fonts'      # nom\ + qn\
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls'
 npm run test:golden
+
+node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi)
+$env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
+npm run test:golden                                   # 5/5 sau migrate
+npm run test:api                                      # 19/19
+
+$env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
 ```
 
-Kết quả đúng:
+Kết quả golden đúng:
 
 ```
-PASS  template=1 lang=songngu 1180ms
+PASS  template=1 lang=songngu 433ms
 ...
 GOLDEN OK — 5/5 templates khớp bản gốc
-```
-
-Sinh lại baseline (khi cố ý đổi engine, phải review diff):
-
-```powershell
-$env:LEGACY_APP = 'D:\VietLac\VLSo247'; npm run golden:ref
 ```
 
 ## Ghi chú kỹ thuật
@@ -57,5 +65,7 @@ $env:LEGACY_APP = 'D:\VietLac\VLSo247'; npm run golden:ref
 - `mongoose` phải là 5.x, `elasticsearch` 15.5, `chevrotain` 3.0.1 — engine dùng API cũ, nâng version là vỡ.
 - `.npmrc` bật `legacy-peer-deps` vì chevrotain 3 khai báo peer range cũ.
 - `longsos._id` là **Number**, không phải ObjectId (đã sửa schema theo đúng bundle `main.prod.js`).
-- ponytail ceiling: engine vẫn đọc DB qua model mongoose của bản cũ; tách repo-injection ở P1,
-  golden test là lưới an toàn cho lần refactor đó.
+- `renderls.js` chỉ đổi 13 dòng import thành wrapper `access.*`; phần còn lại của vendor giữ nguyên.
+- ponytail ceiling: `createModelsAccess` vẫn trả Document legacy (render cần method `translate*()`);
+  thay bằng read-model thuần là P2, golden test là lưới an toàn.
+- `templates` chỉ chứa metadata; payload (~1,5 MB/mẫu) nằm ở `vls2.longsos`, engine đọc theo `_id`.

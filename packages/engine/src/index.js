@@ -1,33 +1,34 @@
 /**
  * @vls/engine — adapter tối thiểu quanh engine render đã port từ bản cũ.
  *
- * Hợp đồng (giữ nguyên để golden test và các phase sau dựa vào):
- *   init(uri)                         -> nối MongoDB + load từ điển
+ * Hợp đồng:
+ *   init({ access, dictSource })      -> bơm nguồn dữ liệu + load từ điển
  *   render(longSoId, familyId, opts)  -> { lsname, lslang, worships:[{ lshtml, tinchu }] }
  *   describe(lshtml)                  -> { kind, pages, htmlLength }
- *   disconnect()
  *
- * ponytail: engine hiện vẫn đọc DB qua model mongoose của bản cũ (chưa inject repo).
- * Việc tách DB ra khỏi engine làm ở P1, golden test hiện tại là lưới an toàn cho refactor đó.
+ * Engine KHÔNG mở kết nối database, KHÔNG biết URI. Caller (API, script, test)
+ * tự tạo kết nối rồi truyền `access` (13 hàm đọc dữ liệu — xem vendor/server/data/access.js).
  */
-import mongoose from 'mongoose';
 import renderLongso, { formatCellsCRT } from '../vendor/server/utils/renderls';
 import Translator from '../vendor/server/translator/general';
+import { setAccess, getAccess, ACCESS_KEYS } from '../vendor/server/data/access';
 
-export const init = async (uri) => {
-    await mongoose.connect(uri, {
-        useNewUrlParser: true,
-        bufferCommands: true,
-        autoIndex: false,
-        poolSize: 3,
-        connectTimeoutMS: 15000,
-        family: 4,
-    });
+export { ACCESS_KEYS, getAccess };
+
+const REQUIRED = ACCESS_KEYS;
+
+export const init = async ({ access, dictSource } = {}) => {
+    if (access) {
+        const missing = REQUIRED.filter(k => typeof access[k] !== 'function');
+        if (missing.length) {
+            throw new Error(`access thiếu hàm: ${missing.join(', ')}`);
+        }
+        setAccess(access);
+    }
+    if (dictSource) Translator.instance.setDictSource(dictSource);
     await Translator.instance.loadDict();
     return true;
 };
-
-export const disconnect = () => mongoose.disconnect();
 
 export const render = async (longSoId, familyId, { lang = 'songngu', isPreview = false } = {}) => {
     const cellsCfgRT = formatCellsCRT({}, lang);
@@ -53,4 +54,15 @@ export const describe = (lshtml) => {
     };
 };
 
-export default { init, render, describe, disconnect };
+/**
+ * Lấy chuỗi HTML thật từ kết quả engine (sớ truyền thống trả {html, meta…},
+ * sớ hiện đại trả string thuần).
+ */
+export const html = (lshtml) => {
+    if (!lshtml) return '';
+    if (typeof lshtml === 'string') return lshtml;
+    if (Array.isArray(lshtml)) return lshtml.map(html).join('');
+    return typeof lshtml.html === 'string' ? lshtml.html : '';
+};
+
+export default { init, render, describe, html };

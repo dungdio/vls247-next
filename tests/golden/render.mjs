@@ -29,7 +29,8 @@ const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 let failed = 0;
 const rows = [];
 
-await engine.init(uri);
+const access = await engine.createModelsAccess({ uri });
+await engine.init({ access });
 try {
     for (const c of expected) {
         const started = Date.now();
@@ -51,7 +52,7 @@ try {
         rows.push({ id: c.longSoId, lang: c.lslang, verdict, ms: Date.now() - started, detail });
     }
 } finally {
-    await engine.disconnect();
+    await access.close();
 }
 
 for (const r of rows) {

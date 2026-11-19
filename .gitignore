@@ -2,13 +2,14 @@ node_modules/
 packages/engine/dist/
 packages/engine/vendor/**/node_modules/
 
-# Dữ liệu/thư viện không commit (bản quyền + dung lượng)
-fonts/
-data/
+# Dữ liệu/thư viện không commit (bản quyền + dung lượng) — chỉ khớp ở gốc repo,
+# KHÔNG dùng pattern "data/" trần vì sẽ nuốt packages/engine/vendor/server/data/*.
+/fonts/
+/data/
 *.gz
 *.rar
 *.zip
 
 .env
 *.log
-analysis/
+/analysis/

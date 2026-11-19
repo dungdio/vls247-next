@@ -398,7 +398,18 @@ class Translator {
             taoquanOthers: true // không load từ điển này do chưa có chữ Nôm
         };
         this._isLoadingInprogress = false; // không cho gọi liên tục hàm loadDict() nếu quá trình load đang diễn ra
+        this._dictSource = provisionVlsDictionary; // seam DI: thay bằng nguồn dữ liệu từ điển khác
         // this.loadDict();
+    }
+
+    /**
+     * Thay nguồn dữ liệu từ điển (mặc định: legacy models).
+     * `fn(loadFlags) -> Promise<Array>` trả về đúng thứ tự 41 từ điển con như `provisionVlsDictionary`.
+     */
+    setDictSource(fn) {
+        if (typeof fn !== 'function') throw new Error('setDictSource cần một hàm');
+        this._dictSource = fn;
+        return this;
     }
 
 
@@ -414,7 +425,7 @@ class Translator {
         }
         this._isLoadingInprogress = true;
         return new Promise((resolve, reject) => {
-            provisionVlsDictionary(mapValues(this._subDictLoaded, v => !v))
+            this._dictSource(mapValues(this._subDictLoaded, v => !v))
                 .then((dictItems) => {
                     // dữ liệu của các từ điển con sau khi load thành công
                     const [
