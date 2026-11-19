@@ -272,6 +272,11 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
         const hh = await households.findOne({ _id: _hh, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
         if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
 
+        // Engine bản cũ ném TypeError khi hộ chưa có tín chủ (đã đo: "Cannot set
+        // properties of undefined (setting 'hoh')") -> chặn trước, trả lỗi có mã nghĩa.
+        const personCount = await persons.countDocuments({ householdId: _hh, tenantId: req.user.tenantId, active: { $ne: false } });
+        if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+
         try {
             const out = await engine.render(req.body.templateId, req.body.householdId, { lang: req.body.lang || undefined });
             const first = out.worships[0];

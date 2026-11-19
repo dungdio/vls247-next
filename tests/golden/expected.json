@@ -48,5 +48,25 @@
     "pages": 1,
     "htmlLength": 618832,
     "outSha256": "d90957957381eae78eebb5c3fddf9a5028a987f6e1892039c20ad056f5d96f04"
+  },
+  {
+    "longSoId": "241",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Anh Hùng Liệt Sỹ",
+    "lslang": "qn",
+    "kind": "html+meta",
+    "pages": 1,
+    "htmlLength": 297452,
+    "outSha256": "97dc5d255fc72baec94758a1888af5182fcf282526057a010a4ab458100ee07e"
+  },
+  {
+    "longSoId": "734",
+    "familyId": "5e77f928cbd52004309293d1",
+    "lsname": "Cầu Siêu Độ Gia Tiên",
+    "lslang": "qn",
+    "kind": "string",
+    "pages": 1,
+    "htmlLength": 6125,
+    "outSha256": "fd17ec24d55ecacedd5bf09e8c086950d4602eb26001cc3ce66ebb08d544869c"
   }
 ]

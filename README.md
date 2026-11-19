@@ -13,7 +13,7 @@ byte-for-byte so với bản gốc trên 5 template mẫu (tradition + modern).
 
 **P1 — engine DI + Fastify API + auth + migration.** Engine nhận dữ liệu qua `access` injection
 (không biết URI/Mongoose), API có JWT auth + tenant scoping, `vls` migrate sang `vls2` idempotent
-và render trên `vls2` vẫn khớp 5/5 baseline. Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
+và render trên `vls2` vẫn khớp 7/7 baseline. Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
 
 Chưa làm: PDF/print (P2), UI (P3), mobile (P4), read-model thuần thay Document legacy (P2).
 
@@ -46,8 +46,8 @@ npm run test:golden
 
 node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi)
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
-npm run test:golden                                   # 5/5 sau migrate
-npm run test:api                                      # 19/19
+npm run test:golden                                   # 7/7 sau migrate
+npm run test:api                                      # 20/20
 
 $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
 ```
@@ -57,7 +57,7 @@ Kết quả golden đúng:
 ```
 PASS  template=1 lang=songngu 433ms
 ...
-GOLDEN OK — 5/5 templates khớp bản gốc
+GOLDEN OK — 7/7 templates khớp bản gốc
 ```
 
 ## Ghi chú kỹ thuật

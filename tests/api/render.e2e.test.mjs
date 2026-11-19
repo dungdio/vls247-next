@@ -7,8 +7,10 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import mongoose from 'mongoose';
 
 const require = createRequire(import.meta.url);
+const { ObjectId } = mongoose.mongo;
 
 const URI = process.env.VLS_TEST_URI || 'mongodb://127.0.0.1:7102/vls2';
 const FONTS = process.env.VLS_FONTS_DIR;
@@ -79,4 +81,22 @@ test('render mẫu không tồn tại -> 404 (không lộ dữ liệu tenant kh�
     });
     assert.equal(res.statusCode, 404);
     assert.equal(res.json().error.code, 'NOT_FOUND');
+});
+
+test('render hộ chưa có tín chủ -> 422 HOUSEHOLD_EMPTY (không nổ TypeError của engine)', { skip }, async () => {
+    const created = await app.inject({
+        method: 'POST', url: '/v1/households', headers: auth(), payload: { name: 'Hộ rỗng (test)' },
+    });
+    assert.equal(created.statusCode, 201);
+    const emptyId = created.json().id;
+    try {
+        const res = await app.inject({
+            method: 'POST', url: '/v1/render/preview', headers: auth(),
+            payload: { templateId: TEMPLATE, householdId: emptyId },
+        });
+        assert.equal(res.statusCode, 422);
+        assert.equal(res.json().error.code, 'HOUSEHOLD_EMPTY');
+    } finally {
+        await db.collections.households.deleteOne({ _id: new ObjectId(emptyId) });
+    }
 });
