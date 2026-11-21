@@ -281,7 +281,14 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
         if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
 
         try {
-            const out = await engine.render(req.body.templateId, req.body.householdId, { lang: req.body.lang || undefined });
+            // Luồng mới: repository đọc DB -> snapshot dữ liệu thuần -> render core trên plain data.
+            // Engine không còn nhận Document/Query của mongoose trong luồng này.
+            const { output } = await engine.buildSnapshot({
+                longsoId: req.body.templateId,
+                familyId: req.body.householdId,
+                lang: req.body.lang || undefined,
+            });
+            const out = output;
             const first = out.worships[0];
             const raw = first ? first.lshtml : null;
             const info = engine.describe(raw);

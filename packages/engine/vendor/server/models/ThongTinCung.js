@@ -1,3 +1,4 @@
+import * as METHODS from '../data/methods/ThongTinCung';
 /**
  * Bảng dữ liệu thông tin cúng (dùng trong lòng sớ), mỗi thông tin cúng này liên kết với một hộ gia đình/khách hàng
  */
@@ -150,20 +151,7 @@ thongtinCungSchema.index({
  * ```
  * @param {*} lang 
  */
-thongtinCungSchema.methods.translateNoiCung = function translateNoiCung(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const ttc = this;
-    const { noiCung } = ttc;
-    if (noiCung) {
-        if (noiCung instanceof mongoose.Types.ObjectId) {
-            return Translator.instance.lookupWord(noiCung, 'noicung', lang);
-        }
-        return Translator.instance.lookupWord(noiCung._id, 'noicung', lang);
-    }
-    return Promise.reject(new Error('không thể dịch nơi cúng do không có dữ liệu'));
-};
+thongtinCungSchema.methods.translateNoiCung = function translateNoiCung(lang = 'nom') { return METHODS.translateNoiCung(this, lang); };
 
 
 /**
@@ -180,21 +168,7 @@ thongtinCungSchema.methods.translateNoiCung = function translateNoiCung(lang = '
  * 
  * @param {*} lang 
  */
-thongtinCungSchema.methods.translateTuanCung = function translateTuanCung(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const ttc = this;
-    const { tuanCung } = ttc;
-    if (!tuanCung) return Promise.resolve(null); // không có thông tin tuần cúng
-    if (tuanCung) {
-        if (tuanCung instanceof mongoose.Types.ObjectId) {
-            return Translator.instance.lookupWord(tuanCung, 'tuancung', lang);
-        }
-        return Translator.instance.lookupWord(tuanCung._id, 'tuancung', lang);
-    }
-    return Promise.reject(new Error('không thể dịch tuần cúng do không có dữ liệu'));
-};
+thongtinCungSchema.methods.translateTuanCung = function translateTuanCung(lang = 'nom') { return METHODS.translateTuanCung(this, lang); };
 
 /**
  * Dịch giờ cúng sang chữ Nôm, hàm trả về `Promise` (promise này luôn thành công), 
@@ -208,16 +182,7 @@ thongtinCungSchema.methods.translateTuanCung = function translateTuanCung(lang =
  * 
  * @param {*} lang 
  */
-thongtinCungSchema.methods.translateGioCung = function translateGioCung(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const ttc = this;
-    const { gioCung } = ttc;
-    if (!gioCung) return Promise.resolve(null); // không có thông tin giờ cúng
-    const gioCungNom = Translator.instance.translateGioAL(gioCung);
-    return Promise.resolve({ qn: gioCung, nom: gioCungNom });
-};
+thongtinCungSchema.methods.translateGioCung = function translateGioCung(lang = 'nom') { return METHODS.translateGioCung(this, lang); };
 
 /**
  * Dịch ngày cúng âm lịch sang chữ Nôm, hàm trả về một `Promise` (promise này luôn thành công)
@@ -249,46 +214,7 @@ thongtinCungSchema.methods.translateGioCung = function translateGioCung(lang = '
  * 
  * @param {*} lang 
  */
-thongtinCungSchema.methods.translateNgayCungAL = function translateNgayCungAL(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const ttc = this;
-    const { ngayCungAL } = ttc;
-    const {
-        d, m, y, leap
-    } = ngayCungAL;
-    const dayTranslation = Translator.instance.translateNgay(d);
-    const monthTranslation = Translator.instance.translateThang(m);
-    const yearTranslation = Translator.instance.translateNam(y);
-    // lưu vết luôn dữ liệu gốc nào thuộc tính `name`
-    if (dayTranslation) dayTranslation.name = d;
-    if (monthTranslation) monthTranslation.name = m;
-    if (yearTranslation) {
-        yearTranslation.name = y;
-        // join can, chi của năm thành string theo yêu cầu của client
-        yearTranslation.hanviet = join(yearTranslation.hanviet, ' ');
-        yearTranslation.nom = join(yearTranslation.nom, '');
-    }
-    let seasonTranslation;
-    try {
-        const day = Number.parseInt(d, 10);
-        const month = Number.parseInt(m, 10);
-        const year = Number.parseInt(y, 10);
-        const qn = common.detectSeason(year, month, day, leap);
-        const nom = Translator.instance.translateMua(qn);
-        seasonTranslation = { qn, nom };
-    } catch (error) {
-        Logger.debug('Bỏ qua xác định mùa do d/m/y:', d, m, y);
-    }
-    const result = {
-        day: dayTranslation,
-        month: monthTranslation,
-        year: yearTranslation,
-        season: seasonTranslation,
-    };
-    return Promise.resolve(result);
-};
+thongtinCungSchema.methods.translateNgayCungAL = function translateNgayCungAL(lang = 'nom') { return METHODS.translateNgayCungAL(this, lang); };
 
 
 /**
@@ -317,36 +243,7 @@ thongtinCungSchema.methods.translateNgayCungAL = function translateNgayCungAL(la
  * ```
  * @param {*} lang 
  */
-thongtinCungSchema.methods.translateCacNgachSo = function translateCacNgachSo(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const ttc = this;
-    const { cacNgachSo } = ttc;
-    const cacNgachSoTranslationPromise = [];
-    const cacNgachSoTypes = [];
-    if (cacNgachSo && !isEmpty(cacNgachSo)) {
-        each(cacNgachSo, ngachso => {
-            if (ngachso instanceof mongoose.Types.ObjectId) {
-                Logger.debug(`bỏ qua không dịch ngạch sớ ${ngachso}, để fix vấn đề này bạn cần gọi hàm populate trước`);
-            } else {
-                const { _id, nsType, nsName } = ngachso;
-                const cate = `ngachso.${nsType}`;
-                const ngachsoTranslationPromise = Translator.instance.lookupWord(_id, cate, lang);
-                cacNgachSoTranslationPromise.push(ngachsoTranslationPromise);
-                cacNgachSoTypes.push({ nsType, nsName });
-            }
-        });
-    }
-    return Promise.all(cacNgachSoTranslationPromise).then(cacNS => {
-        each(cacNS, (ns, idx) => {
-            const { nsName, nsType } = cacNgachSoTypes[idx];
-            ns.nsType = nsType;
-            ns.name = nsName;
-        });
-        return cacNS;
-    });
-};
+thongtinCungSchema.methods.translateCacNgachSo = function translateCacNgachSo(lang = 'nom') { return METHODS.translateCacNgachSo(this, lang); };
 
 const ThongtinCungModel = mongoose.model('ThongtinCung', thongtinCungSchema);
 

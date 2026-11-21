@@ -9,31 +9,41 @@ Muốn chạy golden test phải trỏ tới bản cài cũ trên máy.
 ## Trạng thái
 
 **P0 — engine + golden test.** Engine cũ chạy headless (không cần Electron) và render đúng
-byte-for-byte so với bản gốc trên 5 template mẫu (tradition + modern).
+byte-for-byte so với bản gốc trên template mẫu (tradition + modern).
 
 **P1 — engine DI + Fastify API + auth + migration.** Engine nhận dữ liệu qua `access` injection
 (không biết URI/Mongoose), API có JWT auth + tenant scoping (mỗi tài khoản 1 tenant riêng, hoặc
 `VLS_SINGLE_TENANT=true` để dùng chung dữ liệu migrate), `vls` migrate sang `vls2` idempotent
-(có `--dry-run`, reset không xoá `users`), và render trên `vls2` vẫn khớp 7/7 baseline.
-Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
+(có `--dry-run`, reset không xoá `users`). Chi tiết: [`docs/P1.md`](docs/P1.md).
 
-Chưa làm: PDF/print (P2), UI (P3), mobile (P4), read-model thuần thay Document legacy (P2).
+**P2.0 — engine decoupled khỏi Mongoose.** Render path dùng **hợp đồng dữ liệu thuần (snapshot JSON)**:
+55 schema method được tách thành hàm thuần, virtual (`properName.fullname`, `diaChi.dc`) được materialize
+khi encode, DB chỉ được đọc trong loader. Render từ snapshot **không cần MongoDB**, và output khớp
+byte-for-byte với bản gốc: `GOLDEN OK — 10/10`, test `33/33`.
+Chi tiết + bằng chứng + giới hạn còn lại: [`docs/P2.0.md`](docs/P2.0.md).
+
+Chưa làm: PDF/print (P2), UI (P3), mobile (P4), đóng gói dictionary để render offline trên máy khác.
 
 ## Cấu trúc
 
 ```
 packages/engine/
   vendor/server/     # 160 file port từ src\server của bản cũ (nguồn sự thật để so)
-  vendor/server/data/access.js  # seam dữ liệu: ACCESS_KEYS + setAccess()
-  src/index.js       # adapter: init({access}) / render / describe / html
-  src/access/models.js          # createModelsAccess({uri}) — impl mặc định
+  vendor/server/data/loaders.js   # 11 loader = hợp đồng dữ liệu của render path
+  vendor/server/data/methods/     # 55 hàm thuần tách từ schema method (không cần Document)
+  vendor/server/data/helpers.js   # isObjectRef / toPlain (thay instanceof + toObject)
+  src/index.js       # init / render / buildSnapshot / renderSnapshot / describe / html
+  src/snapshot/      # codec.js (JSON-safe) + record.js (recorder/replay) + build.js
+  src/access/models.js            # createModelsAccess({uri}) — impl đọc DB mặc định
   build.mjs          # esbuild -> dist/engine.cjs
 packages/api/src/    # Fastify: app / db / password / dto / server
 tests/golden/        # expected.json (baseline từ app gốc) + render.mjs
+tests/snapshot/      # parity.test.mjs (cần DB+font) + codec.test.mjs (offline, chạy trên CI)
 tests/api/           # contract test (node:test + fastify.inject) + e2e render
 scripts/migrate.mjs  # vls (read-only) -> vls2: render store + domain + integrity
-scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ
-docs/P1.md           # API contract, migration, rollback, bằng chứng kiểm chứng
+scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ (GOLDEN_SPEC="id:family,...")
+scripts/dev/         # công cụ một lần: extract/rewire/check method, probe codec, diff snapshot
+docs/P1.md, docs/P2.0.md
 ```
 
 ## Chạy
@@ -44,12 +54,14 @@ npm run build:engine
 
 $env:VLS_FONTS_DIR = 'D:\VietLac\VLSo247\fonts'      # nom\ + qn\
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls'
-npm run test:golden
+npm run test:golden                                   # 10/10
+node --test tests/snapshot/parity.test.mjs            # 6/6, cần DB + font
+node --test tests/snapshot/codec.test.mjs             # 6/6, offline
 
 node scripts/migrate.mjs --dry-run                    # xem kế hoạch, không ghi gì
 node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi; giữ users + dữ liệu API)
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
-npm run test:golden                                   # 7/7 sau migrate
+npm run test:golden                                   # 10/10 sau migrate
 npm run test:api                                      # 21/21 (cần VLS_FONTS_DIR cho 3 e2e)
 
 $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
@@ -58,9 +70,9 @@ $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
 Kết quả golden đúng:
 
 ```
-PASS  template=1 lang=songngu 433ms
+PASS  template=1 lang=songngu 664ms
 ...
-GOLDEN OK — 7/7 templates khớp bản gốc
+GOLDEN OK — 10/10 templates khớp bản gốc
 ```
 
 ## Ghi chú kỹ thuật
@@ -68,7 +80,9 @@ GOLDEN OK — 7/7 templates khớp bản gốc
 - `mongoose` phải là 5.x, `elasticsearch` 15.5, `chevrotain` 3.0.1 — engine dùng API cũ, nâng version là vỡ.
 - `.npmrc` bật `legacy-peer-deps` vì chevrotain 3 khai báo peer range cũ.
 - `longsos._id` là **Number**, không phải ObjectId (đã sửa schema theo đúng bundle `main.prod.js`).
-- `renderls.js` chỉ đổi 13 dòng import thành wrapper `access.*`; phần còn lại của vendor giữ nguyên.
-- ponytail ceiling: `createModelsAccess` vẫn trả Document legacy (render cần method `translate*()`);
-  thay bằng read-model thuần là P2, golden test là lưới an toàn.
+- Render core không gọi Document method nào (kiểm bằng `node scripts/dev/check-methods.mjs`); nó chỉ
+  thấy plain data do loader trả về. `engine.render()` (đọc DB) vẫn giữ để đối chiếu với bản gốc.
+- Snapshot phải materialize **virtual** (`toObject({virtuals:true})`): thiếu `properName.fullname` thì
+  bản replay in "Chủ hộ Vô Danh" — parity test bắt được đúng lỗi này.
 - `templates` chỉ chứa metadata; payload (~1,5 MB/mẫu) nằm ở `vls2.longsos`, engine đọc theo `_id`.
+- Snapshot ~1.2 MB/case (template rất lớn); chưa nén/tách payload — nằm trong kế hoạch P2.

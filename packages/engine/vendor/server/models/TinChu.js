@@ -1,3 +1,4 @@
+import * as METHODS from '../data/methods/TinChu';
 /**
  * Bảng dữ liệu tín chủ, tín chủ là thành viên của một hộ gia đình
  */
@@ -190,30 +191,10 @@ tinchuSchema.index({
 })
 // tinchuSchema.index({ latestModified: -1 });
 
-tinchuSchema.methods.fullname = function fullname() {
-    const { properName } = this;
-    return properName ? toUpper(properName.fullname) : 'KHÔNG TÊN';
-};
+tinchuSchema.methods.fullname = function fullname() { return METHODS.fullname(this); };
 
 
-tinchuSchema.methods.translateNgachSo = async function translateNgachSo(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tc = this;
-    const { ngachSoRieng } = tc;
-
-    if (ngachSoRieng instanceof mongoose.Types.ObjectId) {
-        Logger.debug(`bỏ qua không dịch ngạch sớ ${ngachSoRieng}, để fix vấn đề này bạn cần gọi hàm populate trước`);
-    } else if (ngachSoRieng) {
-        const { _id, nsType, nsName } = ngachSoRieng;
-        const cate = `ngachso.${nsType}`;
-        const ngachsoTranslationPromise = await Translator.instance.lookupWord(_id, cate, lang);
-        ngachsoTranslationPromise.name = nsName;
-        return ngachsoTranslationPromise;
-    }
-    return null;
-};
+tinchuSchema.methods.translateNgachSo = function translateNgachSo(lang = 'nom') { return METHODS.translateNgachSo(this, lang); };
 
 
 /**
@@ -232,17 +213,7 @@ tinchuSchema.methods.translateNgachSo = async function translateNgachSo(lang = '
  *
  * @param {*} lang [lang=nom]
  */
-tinchuSchema.methods.translateProperName = function translateProperName(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    if (tinchu.properName) {
-        const { surname, midname, lastname } = tinchu.properName;
-        return Translator.instance.translateProperName([surname, midname, lastname]);
-    }
-    return Promise.reject(new Error(`tín chủ này chưa được nhập tên, tạm gọi là ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translateProperName = function translateProperName(lang = 'nom') { return METHODS.translateProperName(this, lang); };
 
 /**
  * Dịch xưng hô của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -254,22 +225,7 @@ tinchuSchema.methods.translateProperName = function translateProperName(lang = '
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translateXungHo = function translateXungHo(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const obj = tinchu.xungHo;
-
-    if (!obj) return Promise.resolve(null); // tín chủ không có thông tin xưng hô trả về null
-
-    if (obj instanceof mongoose.Types.ObjectId) {
-        return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin xưng hô của tín chủ'));
-    } else if (obj) {
-        return Promise.resolve(obj);
-    }
-    return Promise.reject(new Error(`không tìm thấy thông tin xưng hô của tín chủ ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translateXungHo = function translateXungHo(lang = 'nom') { return METHODS.translateXungHo(this, lang); };
 
 /**
  * Dịch giới tính của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -282,22 +238,7 @@ tinchuSchema.methods.translateXungHo = function translateXungHo(lang = 'nom') {
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translateGender = function translateGender(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const obj = tinchu.gender;
-
-    if (!obj) return Promise.resolve(null); // tín chủ không có thông tin giới tính
-
-    if (obj instanceof mongoose.Types.ObjectId) {
-        return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin giới tính của tín chủ'));
-    } else if (obj) {
-        return Promise.resolve(obj);
-    }
-    return Promise.reject(new Error(`không tìm thấy thông tin giới tính của tín chủ ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translateGender = function translateGender(lang = 'nom') { return METHODS.translateGender(this, lang); };
 
 /**
  * Dịch pháp danh của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -312,22 +253,7 @@ tinchuSchema.methods.translateGender = function translateGender(lang = 'nom') {
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translatePhapDanh = function translatePhapDanh(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const { phapDanh } = tinchu;
-
-    if (!phapDanh) return Promise.resolve(null); // không có thông tin pháp danh trả về null
-
-    if (phapDanh) {
-        const [surname, midname, lastname] = common.parseProperNoun(phapDanh);
-        // return Translator.instance.translateText(phapDanh);
-        return Translator.instance.translateProperName([surname, midname, lastname]);
-    }
-    return Promise.reject(new Error(`không tìm thấy thông tin pháp danh của tín chủ ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translatePhapDanh = function translatePhapDanh(lang = 'nom') { return METHODS.translatePhapDanh(this, lang); };
 
 // /**
 //  * Dịch lời cầu của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -370,33 +296,7 @@ tinchuSchema.methods.translatePhapDanh = function translatePhapDanh(lang = 'nom'
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translateSao = function translateSao(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    return new Promise((resolve, reject) => {
-        tinchu.sao().then(
-            whichSao => {
-                if (!whichSao) {
-                    resolve(null); // không có thông tin sao
-                    return;
-                }
-                Translator.instance.translateWord(whichSao, 'sao')
-                    .then(res => {
-                        if (!isEmpty(res)) {
-                            resolve(res[0]);
-                        } else {
-                            // xẩy ra khi tín chủ có tuổi < 10 hoặc > 90 nên không tính được sao
-                            reject(new Error(`không dịch được sao "${whichSao}" sang chữ Nôm`));
-                        }
-                    })
-                    .catch(err => reject(err));
-            },
-            somethingWrong => reject(somethingWrong)
-        );
-    });
-};
+tinchuSchema.methods.translateSao = function translateSao(lang = 'nom') { return METHODS.translateSao(this, lang); };
 
 /**
  * Dịch vận hạn của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -414,33 +314,7 @@ tinchuSchema.methods.translateSao = function translateSao(lang = 'nom') {
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translateVanHan = function translateVanHan(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    return new Promise((resolve, reject) => {
-        tinchu.vanHan().then(
-            whichVanHan => {
-                if (!whichVanHan) {
-                    resolve(null);
-                    return;
-                }
-                Translator.instance.translateWord(whichVanHan, 'vanhan')
-                    .then(res => {
-                        if (!isEmpty(res)) {
-                            resolve(res[0]);
-                        } else {
-                            // xẩy ra khi tín chủ có tuổi < 10 hoặc > 88
-                            reject(new Error(`không dịch được hạn "${whichVanHan}" sang chữ Nôm`));
-                        }
-                    })
-                    .catch(err => reject(err));
-            },
-            somethingWrong => reject(somethingWrong)
-        );
-    });
-};
+tinchuSchema.methods.translateVanHan = function translateVanHan(lang = 'nom') { return METHODS.translateVanHan(this, lang); };
 
 /**
  * Dịch cung mệnh của tín chủ sang chữ Nôm, hàm trả về `Promise`
@@ -458,120 +332,24 @@ tinchuSchema.methods.translateVanHan = function translateVanHan(lang = 'nom') {
  *
  * @param {*} lang
  */
-tinchuSchema.methods.translateCungMenh = function translateCungMenh(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    return new Promise((resolve, reject) => {
-        tinchu.cungMenh().then(
-            whichCungMenh => {
-                if (!whichCungMenh) {
-                    resolve(null);
-                    return;
-                }
-                Translator.instance.translateWord(whichCungMenh, 'cungmenh')
-                    .then(res => {
-                        if (!isEmpty(res)) {
-                            resolve(res[0]);
-                        } else {
-                            reject(new Error(`không dịch được cung mệnh "${whichCungMenh}" sang chữ Nôm`));
-                        }
-                    })
-                    .catch(err => reject(err));
-            },
-            somethingWrong => reject(somethingWrong)
-        );
-    });
-};
+tinchuSchema.methods.translateCungMenh = function translateCungMenh(lang = 'nom') { return METHODS.translateCungMenh(this, lang); };
 
 
 /**
  * tính can chi của năm sinh tín chủ, hàm này synchronize trả về luôn kết quả
  */
-tinchuSchema.methods.canChiYearOfBirth = function canChiYearOfBirth() {
-    const tinchu = this;
-    const { dob } = tinchu;
-    if (!dob || (dob && !dob.year)) return null; // không có ngày tháng năm sinh của tín chủ
-    // if (!(dob instanceof Date)) {
-    //     throw new Error('không thể tính can chi năm sinh của tín chủ do ngày/tháng/năm sinh không phải kiểu Date');
-    // }
-    let { year, month, day } = dob;
-    try {
-        year = Number.parseInt(year, 10);
-        month = Number.parseInt(month, 10);
-        day = Number.parseInt(day, 10);
-    } catch (error) {
-        Logger.error('Lỗi khi parsing ngày/tháng/năm sinh tín chủ:', error);
-    }
-    const dobDate = new Date(year, month || 6, day || 15);
-    const lunarDate = common.convertDL2AL(dobDate);
-    return common.canChiOfYear(lunarDate.year);
-};
+tinchuSchema.methods.canChiYearOfBirth = function canChiYearOfBirth() { return METHODS.canChiYearOfBirth(this); };
 
 /**
  * Translate can chi năm sinh của tín chủ, hàm trả về `Promise`
  *
  * @param {string} lang
  */
-tinchuSchema.methods.translateYoB = function translateYoB(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    try {
-        const canchiQn = tinchu.canChiYearOfBirth();
-        if (!canchiQn) return Promise.resolve(null); // tín chủ không nhập ngày tháng năm sinh
-        const canchiNom = Translator.instance.translateCanChi(canchiQn);
-        return Promise.resolve({
-            qn: canchiQn, nom: canchiNom
-        });
-    } catch (error) {
-        return Promise.reject(new Error(`không thể dịch can chi năm sinh của tín chủ ${tinchu.fullname()} (${tinchu._id}) do không có năm sinh`));
-    }
-};
+tinchuSchema.methods.translateYoB = function translateYoB(lang = 'nom') { return METHODS.translateYoB(this, lang); };
 
-tinchuSchema.methods.translateMoB = function transalteMoB(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const { dob } = tinchu;
-    if (!dob || (dob && !dob.month)) return Promise.resolve(null); // tín chủ không nhập ngày tháng năm sinh
-    const dobDate = new Date(dob.year, dob.month || 1, dob.day || 1);
-    const {
-        day, month, year, leap
-    } = common.convertDL2AL(dobDate);
-    const m = Translator.instance.translateThang(month);
-    if (m) {
-        return Promise.resolve({
-            qn: m.hanviet,
-            nom: m.nom,
-        });
-    }
-    return Promise.reject(new Error(`không thể dịch tháng sinh của tín chủ ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translateMoB = function translateMoB(lang = 'nom') { return METHODS.translateMoB(this, lang); };
 
-tinchuSchema.methods.translateDoB = function translateDoB(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const { dob } = tinchu;
-    if (!dob || (dob && !dob.day)) return Promise.resolve(null); // tín chủ không nhập ngày tháng năm sinh
-    const dobDate = new Date(dob.year, dob.month || 1, dob.day || 1);
-    const {
-        day, month, year, leap
-    } = common.convertDL2AL(dobDate);
-    const d = Translator.instance.translateNgay(day);
-    if (d) {
-        return Promise.resolve({
-            qn: d.hanviet,
-            nom: d.nom,
-        });
-    }
-    return Promise.reject(new Error(`không thể dịch ngày sinh của tín chủ ${tinchu.fullname()} (${tinchu._id})`));
-};
+tinchuSchema.methods.translateDoB = function translateDoB(lang = 'nom') { return METHODS.translateDoB(this, lang); };
 
 /**
  * Translate bàng động của tín chủ sang chữ Nôm, hàm luôn trả về `Promise` resolve,
@@ -580,14 +358,7 @@ tinchuSchema.methods.translateDoB = function translateDoB(lang = 'nom') {
  *
  * @param {string} lang
  */
-tinchuSchema.methods.translateBangDong = function translateBangDong(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const bd = tinchu.bangDong();
-    return Promise.resolve(bd ? Translator.instance.translateBangDong(bd) : undefined);
-};
+tinchuSchema.methods.translateBangDong = function translateBangDong(lang = 'nom') { return METHODS.translateBangDong(this, lang); };
 
 /**
  * Dịch tuổi chuộc sang chữ Nôm, hàm trả về `Promise` và luôn là resolve
@@ -603,19 +374,7 @@ tinchuSchema.methods.translateBangDong = function translateBangDong(lang = 'nom'
  *
  * @param {string} lang
  */
-tinchuSchema.methods.translateTuoiChuoc = function translateTuoiChuoc(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const { tuoiChuoc } = tinchu;
-    let tuoiChuocTC;
-    if (tuoiChuoc) {
-        tuoiChuocTC = Translator.instance.translateDecimal(tuoiChuoc);
-        if (tuoiChuocTC) tuoiChuocTC.name = tuoiChuoc;
-    }
-    return Promise.resolve(tuoiChuocTC || undefined);
-};
+tinchuSchema.methods.translateTuoiChuoc = function translateTuoiChuoc(lang = 'nom') { return METHODS.translateTuoiChuoc(this, lang); };
 
 /**
  * Dịch năm chuộc sang chữ Nôm, hàm trả về `Promise` và luôn là resolve
@@ -631,57 +390,21 @@ tinchuSchema.methods.translateTuoiChuoc = function translateTuoiChuoc(lang = 'no
  *
  * @param {string} lang
  */
-tinchuSchema.methods.translateNamChuoc = function translateNamChuoc(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const tinchu = this;
-    const namChuoc = tinchu.namChuoc();
-    if (namChuoc) {
-        const canchi = common.canChiOfYear(namChuoc);
-        const canchiNom = Translator.instance.translateCanChi(canchi);
-        return Promise.resolve({
-            qn: canchi, nom: canchiNom, name: namChuoc,
-        });
-    }
-    return Promise.resolve(undefined);
-};
+tinchuSchema.methods.translateNamChuoc = function translateNamChuoc(lang = 'nom') { return METHODS.translateNamChuoc(this, lang); };
 
 /**
  * tính tuổi của tín chủ (theo âm lịch hoặc dương lịch), hàm này synchronize trả về luôn kết quả
  *
  * @param {booelean} amLich tính tuổi theo dương lịch hay âm lịch, mặc định là `true`
  */
-tinchuSchema.methods.age = function age(amLich = true) {
-    const tinchu = this;
-    const { dob } = tinchu;
-    if (!dob || (dob && !dob.year)) return null; // tín chủ không có ngày tháng năm sinh
-    // if (!(tinchu.dob instanceof Date)) {
-    //     throw new Error(`không thể tính tuổi cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không rõ năm sinh`);
-    // }
-    const currentAge = common.currentYear() - dob.year; // tinchu.dob.getFullYear();
-    return amLich ? currentAge + 1 : currentAge;
-};
+tinchuSchema.methods.age = function age(amLich = true) { return METHODS.age(this, amLich); };
 
 /**
  * Năm mà tín chủ được chuộc (dùng cho sớ khoán), ví dụ hàm trả về 2018 nếu thành công
  * hoặc trả về `undefined` nếu có lỗi xẩy ra hoặc tín chủ không cung cấp đủ thông tin
  * để tính năm chuộc.
  */
-tinchuSchema.methods.namChuoc = function namChuoc() {
-    const tinchu = this;
-    if (!isNil(tinchu.tuoiChuoc)) {
-        try {
-            const tuoiAmHienTai = tinchu.age();
-            if (tuoiAmHienTai) {
-                return common.currentYear() + ((tinchu.tuoiChuoc || 1) - tuoiAmHienTai);
-            }
-        } catch (error) {
-            Logger.error(`không thể tính năm chuộc của tín chủ ${tinchu.fullname()} (${tinchu._id}) do`, error);
-        }
-    }
-    return undefined;
-};
+tinchuSchema.methods.namChuoc = function namChuoc() { return METHODS.namChuoc(this); };
 
 /**
  * FIXME: tạm thời dùng giải pháp này để xác định giới tính của tín chủ nhược điểm của giải pháp
@@ -697,26 +420,7 @@ const isMale = (gender) => (gender === 'nam' || gender === 'tăng');
  *
  * Thành công hàm trả về string - tên của sao, có lỗi trả về trong Promise.reject
  */
-tinchuSchema.methods.sao = function sao() {
-    const tinchu = this;
-    const obj = tinchu.gender;
-    if (!obj) return Promise.resolve(null); // tín chủ không có thông tin giới tính nên không tính sao
-    if (obj instanceof mongoose.Types.ObjectId) {
-        return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin giới tính của tín chủ'));
-    } else if (obj) {
-        try {
-            const { qn } = obj;
-            const age = tinchu.age(true); // tuổi mụ
-            if (!age) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
-            const gt = qn.toLowerCase();
-            const sao = common.tinhSao(age, isMale(gt));
-            return Promise.resolve(sao);
-        } catch (error) {
-            return Promise.reject(error);
-        }
-    }
-    return Promise.reject(new Error(`không thể tính sao cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không có thông tin giới tính`));
-};
+tinchuSchema.methods.sao = function sao() { return METHODS.sao(this); };
 
 
 /**
@@ -724,26 +428,7 @@ tinchuSchema.methods.sao = function sao() {
  *
  * Thành công hàm trả về string - tên của vận hạn, có lỗi trả về trong Promise.reject
  */
-tinchuSchema.methods.vanHan = function vanHan() {
-    const tinchu = this;
-    const obj = tinchu.gender;
-    if (!obj) return Promise.resolve(null); // tín chủ không có thông tin giới tính
-    if (obj instanceof mongoose.Types.ObjectId) {
-        return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin giới tính của tín chủ'));
-    } else if (obj) {
-        try {
-            const { qn } = obj;
-            const age = tinchu.age(true); // tuổi mụ
-            if (!age) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
-            const gt = qn.toLowerCase();
-            const han = common.tinhVanHan(age, isMale(gt));
-            return Promise.resolve(han);
-        } catch (error) {
-            return Promise.reject(error);
-        }
-    }
-    return Promise.reject(new Error(`không thể tính hạn cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không có thông tin giới tính`));
-};
+tinchuSchema.methods.vanHan = function vanHan() { return METHODS.vanHan(this); };
 
 
 /**
@@ -751,53 +436,17 @@ tinchuSchema.methods.vanHan = function vanHan() {
  *
  * Thành công hàm trả về string - tên của cung mệnh, có lỗi trả về trong Promise.reject
  */
-tinchuSchema.methods.cungMenh = function cungMenh() {
-    const tinchu = this;
-    const obj = tinchu.gender;
-
-    if (!(obj && tinchu.dob)) return Promise.resolve(null); // thiếu một trong 2 điều kiện giới tính và ngày tháng năm sinh thì không tính cung mệnh
-
-    // if (!(tinchu.dob instanceof Date)) {
-    //     return Promise.reject(new Error(`không thể tính cung mệnh cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không rõ năm sinh`));
-    // }
-
-    if (obj instanceof mongoose.Types.ObjectId) {
-        return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin giới tính của tín chủ'));
-    } else if (obj && tinchu.dob.year) {
-        const { qn } = obj;
-        const gt = qn.toLowerCase();
-        const cungmenh = common.tinhCungMenh(tinchu.dob.year, isMale(gt));
-        return Promise.resolve(cungmenh);
-    }
-    return Promise.reject(new Error(`không thể tính cung mệnh cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không có thông tin giới tính`));
-};
+tinchuSchema.methods.cungMenh = function cungMenh() { return METHODS.cungMenh(this); };
 
 /**
  * Tính `bàng` và `động` cho tín chủ theo tuổi âm lịch hiện tại
  */
-tinchuSchema.methods.bangDong = function bangDong() {
-    const tinchu = this;
-    if (tinchu.dob) {
-        // if (!(tinchu.dob instanceof Date)) {
-        //     return Promise.reject(new Error(`không thể tính bàng động cho tín chủ ${tinchu.fullname()} (${tinchu._id}) do không rõ năm sinh`));
-        // }
-        const ageAL = this.age(true);
-        if (ageAL) {
-            let bd = TINCHU_DONG;
-            if (ageAL % 2 === 0) bd = TINCHU_BANG; // tuỗi chẵn là bàng, tuổi lẻ là động
-            if (ageAL > 10 && ageAL < 121) return bd;
-        }
-    }
-    return null;
-};
+tinchuSchema.methods.bangDong = function bangDong() { return METHODS.bangDong(this); };
 
 /**
  * Vai trò của tín chủ, hoặc là cha, mẹ, con hoặc null nếu không xác định được vai trò của tín chủ trong hộ gia đình
  */
-tinchuSchema.methods.familyRole = function familyRole() {
-    const tinchu = this;
-    return Promise.resolve(tinchu.vaiTro || null);
-};
+tinchuSchema.methods.familyRole = function familyRole() { return METHODS.familyRole(this); };
 
 
 const TinChuModel = mongoose.model('TinChu', tinchuSchema);

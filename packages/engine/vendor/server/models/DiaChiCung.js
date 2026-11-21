@@ -1,3 +1,4 @@
+import * as METHODS from '../data/methods/DiaChiCung';
 /**
  * Bảng dữ liệu địa chỉ cúng (dùng trong lòng sớ), mỗi một địa chỉ cúng này liên kết với một khách hàng/hộ gia đình
  */
@@ -114,90 +115,18 @@ diachiCungSchema.index({
     active: -1,
 });
 
-diachiCungSchema.methods.buildDC = function buildDC() {
-    return compact(this.diaChi).map((_diaChi) => _diaChi.dc).join(' ');
-};
+diachiCungSchema.methods.buildDC = function buildDC() { return METHODS.buildDC(this); };
 
-diachiCungSchema.methods.getFlip = function getFlip() {
-    return compact(this.diaChi).map((_diaChi) => _diaChi.flipFlags);
-};
+diachiCungSchema.methods.getFlip = function getFlip() { return METHODS.getFlip(this); };
 
 /**
  * Dịch địa chỉ cúng từ Quốc ngữ sang Nôm, hàm trả về một `Promise`
  * 
  * @param {*} lang mặc định là `nom`
  */
-diachiCungSchema.methods.translateAddress = async function translateAddress(lang = 'nom', isTranslateNumber = true) {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const dcc = this;
-    const address = compact(dcc.diachi);
+diachiCungSchema.methods.translateAddress = function translateAddress(lang = 'nom', isTranslateNumber = true) { return METHODS.translateAddress(this, lang, isTranslateNumber); };
 
-    // if (some(address, item => item instanceof mongoose.Types.ObjectId)) {
-    //     return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy các thông tin địa chỉ cúng'));
-    // }
-
-    // chuyển sang mảng [[areaUnit, location], ...]
-    // const translateDirectFromDB = []; // debug
-
-    // const addressPairs = map(address, item => {
-    //     const { qn, nom, dcType } = item; // tên địa danh
-    //     const dvhcQn = dcType ? (dcType.qn || null) : null;
-    //     const dvhcNom = dcType ? (dcType.nom || null) : null;
-    //     translateDirectFromDB.push([dvhcNom, nom]);
-    //     return [dvhcQn, qn];
-    // });
-
-    const addressPairs = address.map((item) => {
-        const { dvhc, diaChi } = item;
-        return [dvhc, diaChi];
-    });
-
-    // console.log('kết quả địa chỉ dịch trực tiếp từ DB', translateDirectFromDB);
-    // console.log('addressPairs', addressPairs);
-
-    // nếu hoạt động chính xác thì kết quả dịch bằng translator và dịch trực tiếp từ db phải giống nhau
-    // tuy nhiên chúng ta sử dụng translator để đảm bảo cấu trúc dữ liệu trả về có chung format.
-    const addressTranslate = await Translator.instance.translateAddress(addressPairs, lang);
-    const result = addressTranslate.map((addressItem) => { //eslint-disable-line
-        return {
-            ...addressItem,
-            location: addressItem.location.map((location) => {
-                if (
-                    isTranslateNumber && location && location.qn === location.nom &&
-                    !isNaN(parseInt(location.qn, 10)) && // số nguyên
-                    (location.qn || '').search(/[/\\.-]/) < 0 // không chứa các kí tự punctuation
-                ) {
-                    const locationTranslate = Translator.instance.translateDecimal(parseInt(location.qn, 10));
-                    return {
-                        qn: location.qn,
-                        nom: locationTranslate.nom,
-                        found: true,
-                        dic: 'master',
-                    };
-                }
-                return location;
-            }),
-        };
-    });
-    return result;
-};
-
-diachiCungSchema.methods.translateYNghe = function translateYNghe(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const dcc = this;
-    const obj = dcc.yNghe && dcc.yNghe.toLowerCase();
-    // if (obj instanceof mongoose.Types.ObjectId) {
-    //     return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy thông tin y nghệ'));
-    // } else if (obj) {
-    //     return Promise.resolve(obj);
-    // }
-    // return Promise.reject(new Error(`không tìm thấy thông tin y nghệ của địa chỉ cúng ${dcc._id}`));
-    return Translator.instance.translateWord(obj, 'ynghe', false);
-};
+diachiCungSchema.methods.translateYNghe = function translateYNghe(lang = 'nom') { return METHODS.translateYNghe(this, lang); };
 
 const DiaChiCungModel = mongoose.model('DiaChiCung', diachiCungSchema);
 

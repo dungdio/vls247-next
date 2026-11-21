@@ -20,6 +20,9 @@ jobs:
       # Golden test cần MongoDB mẫu + font của bản cài cũ (không có trong repo) -> chạy local, xem README.
       # API test cần mongod + dữ liệu migrate -> cũng chạy local.
 
+      - name: snapshot codec contract (offline)
+        run: node --test tests/snapshot/codec.test.mjs
+
       - name: syntax check (mjs)
         run: |
           fail=0
@@ -32,7 +35,7 @@ jobs:
         run: |
           node -e "
           const e = require('./packages/engine/dist/engine.cjs');
-          const need = ['init', 'render', 'describe', 'html', 'createModelsAccess'];
+          const need = ['init', 'render', 'describe', 'html', 'createModelsAccess', 'buildSnapshot', 'renderSnapshot', 'snapshotLoaders'];
           const missing = need.filter((k) => typeof e[k] !== 'function');
           if (missing.length) { console.error('missing exports:', missing.join(',')); process.exit(1); }
           const d = e.describe('<div>x</div>');

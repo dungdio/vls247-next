@@ -21,22 +21,14 @@ import values from 'lodash/values';
 import mapValues from 'lodash/mapValues';
 import util from 'util';
 import Engine from '../vlstpl_engine/engine';
-// Dữ liệu lấy qua seam `data/access` (mặc định trỏ legacy models, có thể inject).
-import { access } from '../data/access';
+// Dữ liệu lấy qua seam `data/loaders` (mặc định đọc legacy models, có thể thay bằng snapshot).
+import { loaders as Loaders } from '../data/loaders';
+import * as DataChinhTien from '../data/methods/ChinhTien';
+import * as DataDiaChiCung from '../data/methods/DiaChiCung';
+import * as DataGiaTien from '../data/methods/GiaTien';
+import * as DataThongTinCung from '../data/methods/ThongTinCung';
+import * as DataTinChu from '../data/methods/TinChu';
 
-const readLongsoById = (...args) => access.readLongsoById(...args);
-const readKhachhangById = (...args) => access.readKhachhangById(...args);
-const countNoTinChuPrintable = (...args) => access.countNoTinChuPrintable(...args);
-const readCustomerHasTienMaKinh = (...args) => access.readCustomerHasTienMaKinh(...args);
-const readTinchuPopById = (...args) => access.readTinchuPopById(...args);
-const readDCCPopById = (...args) => access.readDCCPopById(...args);
-const readTTCPopById = (...args) => access.readTTCPopById(...args);
-const readChinhtienPopById = (...args) => access.readChinhtienPopById(...args);
-const readGiatienPopById = (...args) => access.readGiatienPopById(...args);
-const loadSettings = (...args) => access.loadSettings(...args);
-const readSoSetings = (...args) => access.readSoSetings(...args);
-const getThayCung = (...args) => access.getThayCung(...args);
-const readByShortUID = (...args) => access.readByShortUID(...args);
 import * as Tags from '../vlstpl_engine/constant';
 import common, { convertTen, convertModernAddress, convertAddress, convertDiaChi } from './common';
 import Translator from '../translator/general';
@@ -150,7 +142,7 @@ const splitQnText = text => {
   ```
  */
 export const loadConfigDefault = async () => {
-    const settings = await loadSettings();
+    const settings = await Loaders.settings();
     const { cauHinhIn } = settings;
     if (!cauHinhIn || isEmpty(cauHinhIn)) {
         throw new Error('SettingsSo chưa thiết lập cấu hình in mặc định!');
@@ -187,33 +179,33 @@ const engine = Engine.instance;
 
 const fetchGiaQuyen = async giaQuyen => {
     const promises = map(giaQuyen, async tinchuId => {
-        const tinchu = await readTinchuPopById(tinchuId).where({ printable: true, active: true }).exec();
+        const tinchu = await Loaders.tinchu(tinchuId);
         let tinchuMetadata;
         if (tinchu) {
             try {
                 const translationPromises = [
-                    tinchu.translateXungHo().catch(() => null),
-                    tinchu.translateProperName(),
-                    tinchu.translateGender().catch(() => null),
-                    tinchu.translatePhapDanh().catch(() => null), // không có pháp danh
-                    tinchu.translateSao().catch(() => null), // tín chủ tuổi < 10 hoặc > 90
-                    tinchu.translateVanHan().catch(() => null), // tín chủ tuổi < 10 hoặc > 88
-                    tinchu.translateCungMenh().catch(() => null),
-                    tinchu.translateBangDong(), // có thể là undefined nếu tuổi tín chủ < 10 hoặc > 121
-                    tinchu.translateYoB().catch(() => null), // không có năm sinh của tín chủ
-                    tinchu.translateTuoiChuoc(), // có thể undefined
-                    tinchu.familyRole(), // có thể null
-                    tinchu.translateMoB().catch(() => null),
-                    tinchu.translateDoB().catch(() => null),
+                    DataTinChu.translateXungHo(tinchu).catch(() => null),
+                    DataTinChu.translateProperName(tinchu),
+                    DataTinChu.translateGender(tinchu).catch(() => null),
+                    DataTinChu.translatePhapDanh(tinchu).catch(() => null), // không có pháp danh
+                    DataTinChu.translateSao(tinchu).catch(() => null), // tín chủ tuổi < 10 hoặc > 90
+                    DataTinChu.translateVanHan(tinchu).catch(() => null), // tín chủ tuổi < 10 hoặc > 88
+                    DataTinChu.translateCungMenh(tinchu).catch(() => null),
+                    DataTinChu.translateBangDong(tinchu), // có thể là undefined nếu tuổi tín chủ < 10 hoặc > 121
+                    DataTinChu.translateYoB(tinchu).catch(() => null), // không có năm sinh của tín chủ
+                    DataTinChu.translateTuoiChuoc(tinchu), // có thể undefined
+                    DataTinChu.familyRole(tinchu), // có thể null
+                    DataTinChu.translateMoB(tinchu).catch(() => null),
+                    DataTinChu.translateDoB(tinchu).catch(() => null),
                     tinchu.dob, // Date object,
-                    tinchu.translateNgachSo().catch(() => null), // ngạch sớ riêng
+                    DataTinChu.translateNgachSo(tinchu).catch(() => null), // ngạch sớ riêng
                 ];
                 const [
                     xungho, properName, gender, phapdanh, sao, han, cungmenh, bangdong,
                     canchiYoB, tuoichuoc, familyRole, mob, dob, tcBirthday, ngachsoRieng
                 ] = await Promise.all(translationPromises);
-                const ageAL = tcBirthday ? tinchu.age(true) : null;
-                const ageDL = tcBirthday ? tinchu.age(false) : null;
+                const ageAL = tcBirthday ? DataTinChu.age(tinchu, true) : null;
+                const ageDL = tcBirthday ? DataTinChu.age(tinchu, false) : null;
                 tinchuMetadata = {
                     xungho,
                     properName,
@@ -258,15 +250,15 @@ const fetchGiaQuyen = async giaQuyen => {
 };
 
 const fetchCacDiaChiCung = async (cacDiaChiCung, lsLang) => {
-    const { isTranslateNumber = false } = await loadSettings();
+    const { isTranslateNumber = false } = await Loaders.settings();
     const promises = map(cacDiaChiCung, async dccId => {
-        const thongTinDiaChi = await readDCCPopById(dccId).where({ active: true }).exec();
+        const thongTinDiaChi = await Loaders.diaChiCung(dccId);
         let dccMetadata;
         if (thongTinDiaChi) {
             try {
                 const [diaChi, yNgheTrans] = await Promise.all([
-                    thongTinDiaChi.translateAddress('nom', lsLang === 'songngu' ? false : isTranslateNumber).catch(ex => ({ error: ex.message })),
-                    thongTinDiaChi.translateYNghe().catch(ex => ({ error: ex.message })),
+                    DataDiaChiCung.translateAddress(thongTinDiaChi, 'nom', lsLang === 'songngu' ? false : isTranslateNumber).catch(ex => ({ error: ex.message })),
+                    DataDiaChiCung.translateYNghe(thongTinDiaChi).catch(ex => ({ error: ex.message })),
                 ]);
                 const dc = convertDiaChi(diaChi);
 
@@ -297,16 +289,16 @@ const fetchCacDiaChiCung = async (cacDiaChiCung, lsLang) => {
 
 const fetchCacThongtinCung = async (cacThongtinCung) => {
     const promises = map(cacThongtinCung, async ttcId => {
-        const ttc = await readTTCPopById(ttcId).where({ active: true }).exec();
+        const ttc = await Loaders.thongTinCung(ttcId);
         let ttcMetadata;
         if (ttc) {
             try {
                 const [noicung, tuancung, giocung, ngaycung, cacngachso] = await Promise.all([
-                    ttc.translateNoiCung().catch(() => null),
-                    ttc.translateTuanCung().catch(() => null),
-                    ttc.translateGioCung().catch(() => null),
-                    ttc.translateNgayCungAL().catch(() => null),
-                    ttc.translateCacNgachSo().catch(() => null),
+                    DataThongTinCung.translateNoiCung(ttc).catch(() => null),
+                    DataThongTinCung.translateTuanCung(ttc).catch(() => null),
+                    DataThongTinCung.translateGioCung(ttc).catch(() => null),
+                    DataThongTinCung.translateNgayCungAL(ttc).catch(() => null),
+                    DataThongTinCung.translateCacNgachSo(ttc).catch(() => null),
                 ]);
                 ttcMetadata = {
                     noicung,
@@ -331,7 +323,7 @@ const fetchCacThongtinCung = async (cacThongtinCung) => {
 
 const fetchCacChinhTien = async (cacChinhtien) => {
     const promises = map(cacChinhtien, async chinhtienId => {
-        const chinhtien = await readChinhtienPopById(chinhtienId).where({ active: true }).exec();
+        const chinhtien = await Loaders.chinhTien(chinhtienId);
         let chinhtienMetadata;
         if (chinhtien) {
             try {
@@ -339,21 +331,21 @@ const fetchCacChinhTien = async (cacChinhtien) => {
                     nguoidungcung, xungho, properName, gender, yob, yod, mod, dod, hod,
                     tuancung, cactienma, cackinh, antang, huongtho, xungHoTho
                 ] = await Promise.all([
-                    chinhtien.translateNDC().catch(() => null),
-                    chinhtien.translateXungho(),
-                    chinhtien.translateProperName(),
-                    chinhtien.translateGender().catch(() => null), // giới tính chính tiến
-                    chinhtien.translateYoB().catch(() => null), // năm sinh
-                    chinhtien.translateYoD().catch(() => null), // năm mất
-                    chinhtien.translateMoD().catch(() => null), // tháng mất
-                    chinhtien.translateDoD().catch(() => null), // ngày mất
-                    chinhtien.translateHoD().catch(() => null), // giờ mất
-                    chinhtien.translateTuanCung().catch(() => null),
-                    chinhtien.translateCacTienMa().catch(() => null),
-                    chinhtien.translateCacKinhTriTung().catch(() => null),
-                    chinhtien.translateAnTang().catch(() => null),
-                    chinhtien.huongtho(),
-                    chinhtien.translateHuongTho().catch(() => null),
+                    DataChinhTien.translateNDC(chinhtien).catch(() => null),
+                    DataChinhTien.translateXungho(chinhtien),
+                    DataChinhTien.translateProperName(chinhtien),
+                    DataChinhTien.translateGender(chinhtien).catch(() => null), // giới tính chính tiến
+                    DataChinhTien.translateYoB(chinhtien).catch(() => null), // năm sinh
+                    DataChinhTien.translateYoD(chinhtien).catch(() => null), // năm mất
+                    DataChinhTien.translateMoD(chinhtien).catch(() => null), // tháng mất
+                    DataChinhTien.translateDoD(chinhtien).catch(() => null), // ngày mất
+                    DataChinhTien.translateHoD(chinhtien).catch(() => null), // giờ mất
+                    DataChinhTien.translateTuanCung(chinhtien).catch(() => null),
+                    DataChinhTien.translateCacTienMa(chinhtien).catch(() => null),
+                    DataChinhTien.translateCacKinhTriTung(chinhtien).catch(() => null),
+                    DataChinhTien.translateAnTang(chinhtien).catch(() => null),
+                    DataChinhTien.huongtho(chinhtien),
+                    DataChinhTien.translateHuongTho(chinhtien).catch(() => null),
                 ]);
                 chinhtienMetadata = {
                     nguoidungcung,
@@ -387,17 +379,17 @@ const fetchCacChinhTien = async (cacChinhtien) => {
 
 const fetchCacGiaTien = async (cacGiatien) => {
     const promises = map(cacGiatien, async giatienId => {
-        const giatien = await readGiatienPopById(giatienId).where({ printable: true, active: true }).exec();
+        const giatien = await Loaders.giaTien(giatienId);
         let giatienMetadata;
         if (giatien) {
             try {
                 const [xungho, properName, dod, cactienma, cackinh, antang] = await Promise.all([
-                    giatien.translateXungho().catch(() => null),
-                    giatien.translateProperName(),
-                    giatien.translateDoD().catch(() => null),
-                    giatien.translateCacTienMa().catch(() => null),
-                    giatien.translateCacKinhTriTung().catch(() => null),
-                    giatien.translateAnTang().catch(() => null),
+                    DataGiaTien.translateXungho(giatien).catch(() => null),
+                    DataGiaTien.translateProperName(giatien),
+                    DataGiaTien.translateDoD(giatien).catch(() => null),
+                    DataGiaTien.translateCacTienMa(giatien).catch(() => null),
+                    DataGiaTien.translateCacKinhTriTung(giatien).catch(() => null),
+                    DataGiaTien.translateAnTang(giatien).catch(() => null),
                 ]);
                 giatienMetadata = {
                     xungho,
@@ -1842,7 +1834,7 @@ const buildLoiCau = async (loiCau = [], lsName, lsLang) => {
 
 const buildLoaiThayCung = async (lsName, lsLang) => {
     try {
-        const { loaiThayCung } = await getThayCung();
+        const { loaiThayCung } = await Loaders.thayCung();
         return getPlaceHolderData(loaiThayCung, lsLang);
     } catch (error) {
         return getPlaceHolderData(null, lsLang);
@@ -1851,7 +1843,7 @@ const buildLoaiThayCung = async (lsName, lsLang) => {
 
 const buildTenThayCung = async (lsName, lsLang) => {
     try {
-        const { tenThayCung } = await getThayCung();
+        const { tenThayCung } = await Loaders.thayCung();
         return getPlaceHolderData(convertTen(tenThayCung), lsLang);
     } catch (error) {
         return getPlaceHolderData(null, lsLang);
@@ -2417,7 +2409,7 @@ const buildTenChuHoNom = async (headOfHouse, llsRules, lsLang) => {
 
 const buildNamSinhChuHo = async (headOfHouse, lsName, lsLang) => {
     try {
-        const yobCanChi = await headOfHouse.translateYoB(); // nếu không có dữ liệu năm sinh thì tả về null
+        const yobCanChi = await DataTinChu.translateYoB(headOfHouse); // nếu không có dữ liệu năm sinh thì tả về null
         // Logger.debug('Năm sinh chủ hộ', yobCanChi);
         return getPlaceHolderData(yobCanChi, lsLang);
     } catch (error) {
@@ -2782,7 +2774,7 @@ export const buildDataOfPlaceholders = async (longsoName, longsoLang, hoGiaDinhI
     // } = hoGiaDinh;
     const {
         giaQuyen, cacDiaChiCung, cacThongtinCung, cacChinhTien, cacGiaTien, thongtinChung
-    } = await readCustomerHasTienMaKinh(hoGiaDinhId);
+    } = await Loaders.customer(hoGiaDinhId);
     const ttcNewest = [maxBy(cacThongtinCung, ttc => ttc.toString())];
     const ctNewest = [maxBy(cacChinhTien, ct => ct.toString())];
     const [cacTC, cacDCC, cacTTC, cacCT, cacGT] = await Promise.all([
@@ -3261,10 +3253,10 @@ export const buildDataOfPlaceholders = async (longsoName, longsoLang, hoGiaDinhI
  * @param {array} worshipShortUIDs mảng [string] các lòng sớ
  */
 export const estimateNoWorshipsRendered = async (familyIds, worshipShortUIDs) => {
-    const countNoPrintablePromises = familyIds.map(customerId => countNoTinChuPrintable(customerId));
+    const countNoPrintablePromises = familyIds.map(customerId => Loaders.countPrintable(customerId));
     const printableCounters = await Promise.all(countNoPrintablePromises);
     // không nên thực hiện union các shortUID bị trùng, vì có thể có dụng ý của phía client-side
-    const llsConfigPromises = worshipShortUIDs.map(shortUID => readByShortUID(shortUID));
+    const llsConfigPromises = worshipShortUIDs.map(shortUID => Loaders.liemLuatConfig(shortUID));
     const llsConfigs = await Promise.all(llsConfigPromises);
     // Logger.debug('llsConfigs', llsConfigs);
     // Logger.debug('printableCounters', printableCounters);
@@ -3334,18 +3326,11 @@ const renderLongso = async (longsoId, hoGiaDinhId, cellsConfigRuntime, groupPrin
                 contentLayout
             }
         ] = await Promise.all([
-            readLongsoById(longsoId).select({
-                template: 1,
-                placeholders: 1,
-                lang: 1,
-                name: 1,
-                kind: 1,
-                shortUID: 1,
-            }).lean().exec(),
+            Loaders.longso(longsoId),
             loadConfigDefault()
         ]);
 
-        const { config: llsConfig } = await readByShortUID(shortUID); // cấu hình liêm luật sớ
+        const { config: llsConfig } = await Loaders.liemLuatConfig(shortUID); // cấu hình liêm luật sớ
         if (!llsConfig) {
             throw new Error(`Không tìm thấy dữ liệu liêm luật của sớ ${name}-${lang} (${longsoId})`);
         }

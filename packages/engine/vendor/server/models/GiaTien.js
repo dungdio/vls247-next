@@ -1,3 +1,4 @@
+import * as METHODS from '../data/methods/GiaTien';
 /**
  * Cấu trúc dữ liệu Gia Tiên
  */
@@ -150,10 +151,7 @@ giatienSchema.index({
 });
 // giatienSchema.index({ latestModified: -1 });
 
-giatienSchema.methods.fullname = function fullname() {
-    const { properName } = this;
-    return properName ? toUpper(properName.fullname) : 'KHÔNG TÊN';
-};
+giatienSchema.methods.fullname = function fullname() { return METHODS.fullname(this); };
 
 /**
  * Dịch xưng hô của gia tiên sang Nôm, hàm trả về `Promise`, nếu thành công dữ liệu trả về có dạng
@@ -167,22 +165,7 @@ giatienSchema.methods.fullname = function fullname() {
  * ```
  * @param {string} lang 
  */
-giatienSchema.methods.translateXungho = function translateXungho(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const { xungHo } = giatien;
-    if (xungHo) {
-        if (xungHo instanceof mongoose.Types.ObjectId) {
-            // xưng hô phân biệt người sống (tín chủ) và người mất (gia tiên)
-            return Translator.instance.lookupWord(xungHo, 'xungho.gia tiên', lang);
-        }
-        return Translator.instance.lookupWord(xungHo._id, `xungho.${xungHo.xhType}`, lang);
-    }
-    // return Promise.reject(new Error('không thể dịch xưng hô của gia tiên do không có dữ liệu'));
-    return Promise.resolve(null); // không có dữ liệu xưng hô
-};
+giatienSchema.methods.translateXungho = function translateXungho(lang = 'nom') { return METHODS.translateXungho(this, lang); };
 
 
 /**
@@ -227,18 +210,7 @@ giatienSchema.methods.translateXungho = function translateXungho(lang = 'nom') {
  * ```
  * @param {string} lang 
  */
-giatienSchema.methods.translateProperName = function translateProperName(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const { properName } = giatien;
-    if (properName) {
-        const { surname, midname, lastname } = properName;
-        return Translator.instance.translateProperName([surname, midname, lastname]);
-    }
-    return Promise.reject(new Error(`không tìm thấy tên riêng của gia tiên ${giatien.fullname()} (${giatien._id})`));
-};
+giatienSchema.methods.translateProperName = function translateProperName(lang = 'nom') { return METHODS.translateProperName(this, lang); };
 
 
 /**
@@ -262,44 +234,7 @@ giatienSchema.methods.translateProperName = function translateProperName(lang = 
  * 
  * @param {string} lang 
  */
-giatienSchema.methods.translateDoD = function translateDoD(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const { dateOfDeath } = giatien;
-    if (!dateOfDeath) return Promise.resolve(null); // không có thông tin ngày tháng năm mất của gia tiên
-    try {
-        const { d, m, y } = common.parseNgayCungAL(dateOfDeath);
-        const dodTranslation = {};
-        if (y) {
-            const namMat = Translator.instance.translateNam(y);
-            if (namMat) {
-                namMat.name = y;
-                namMat.hanviet = join(namMat.hanviet, ' ');
-                namMat.nom = join(namMat.nom, '');
-                dodTranslation.y = namMat;
-            }
-        }
-        if (m) {
-            const thangMat = Translator.instance.translateThang(m);
-            if (thangMat) {
-                thangMat.name = m;
-                dodTranslation.m = thangMat;
-            }
-        }
-        if (d) {
-            const ngayMat = Translator.instance.translateNgay(d);
-            if (ngayMat) {
-                ngayMat.name = d;
-                dodTranslation.d = ngayMat;
-            }
-        }
-        return Promise.resolve(dodTranslation);
-    } catch (err) {
-        return Promise.reject(err);
-    }
-};
+giatienSchema.methods.translateDoD = function translateDoD(lang = 'nom') { return METHODS.translateDoD(this, lang); };
 
 /**
  * Dịch các tiến mã sang Nôm, hàm trả về `Promise`, thành công dữ liệu trả về có dạng
@@ -329,44 +264,7 @@ giatienSchema.methods.translateDoD = function translateDoD(lang = 'nom') {
  * ```
  * @param {string} lang 
  */
-giatienSchema.methods.translateCacTienMa = function translateCacTienMa(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const { cacTienMa } = giatien;
-
-    if (cacTienMa) {
-        const amountPromises = map(cacTienMa, item => {
-            const { amount } = item;
-            const decimalObj = Translator.instance.translateDecimal(amount); // object hoặc null
-            if (decimalObj) decimalObj.name = amount; // lưu vết của amount vào kết quả dịch để dùng cho tiện
-            return Promise.resolve(decimalObj);
-        });
-        return new Promise((resolve, reject) => {
-            Promise.all(amountPromises).then(
-                amountsTranslation => {
-                    const cacTienMaTranslation = map(cacTienMa, (item, idx) => {
-                        let amountObj = amountsTranslation[idx];
-                        if (isNil(amountObj)) {
-                            const { amount } = item;
-                            amountObj = {
-                                name: amount,
-                            };
-                        }
-                        const tienMaObject = item.toObject();
-                        tienMaObject.amount = amountObj;
-                        return tienMaObject;
-                    });
-                    resolve(cacTienMaTranslation);
-                },
-                err => reject(err)
-            );
-        });
-    }
-    // return Promise.reject(new Error('không thể dịch các tiến mã do không có dữ liệu'));
-    return Promise.resolve(null); // không có thông tin tiến mã
-};
+giatienSchema.methods.translateCacTienMa = function translateCacTienMa(lang = 'nom') { return METHODS.translateCacTienMa(this, lang); };
 
 /**
  * Dịch kinh trì tụng sang chữ Nôm, hàm trả về `Promise`, thành công dữ liệu trả về có dạng
@@ -400,44 +298,7 @@ giatienSchema.methods.translateCacTienMa = function translateCacTienMa(lang = 'n
  * ```
  * @param {string} lang 
  */
-giatienSchema.methods.translateCacKinhTriTung = function translateCacKinhTriTung(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const { cacKinhTriTung } = giatien;
-
-    if (cacKinhTriTung) {
-        const amountPromises = map(cacKinhTriTung, item => {
-            const { amount } = item;
-            const decimalObj = Translator.instance.translateDecimal(amount); // object hoặc null
-            if (decimalObj) decimalObj.name = amount; // lưu vết của amount vào kết quả dịch để dùng cho tiện
-            return Promise.resolve(decimalObj);
-        });
-        return new Promise((resolve, reject) => {
-            Promise.all(amountPromises).then(
-                amountsTranslation => {
-                    const cacKinhTriTungTranslation = map(cacKinhTriTung, (item, idx) => {
-                        let amountObj = amountsTranslation[idx];
-                        if (isNil(amountObj)) {
-                            const { amount } = item;
-                            amountObj = {
-                                name: amount,
-                            };
-                        }
-                        const kinhTriTungObject = item.toObject();
-                        kinhTriTungObject.amount = amountObj;
-                        return kinhTriTungObject;
-                    });
-                    resolve(cacKinhTriTungTranslation);
-                },
-                err => reject(err)
-            );
-        });
-    }
-    // return Promise.reject(new Error('không thể dịch các kinh trì tụng do không có dữ liệu'));
-    return Promise.resolve(null); // không có thông tin kinh trì tụng
-};
+giatienSchema.methods.translateCacKinhTriTung = function translateCacKinhTriTung(lang = 'nom') { return METHODS.translateCacKinhTriTung(this, lang); };
 
 /**
  * Dịch địa chỉ an táng của gia tiên sang chữ Nôm, hàm trả về `Promise`, thành công dữ liệu trả về có dạng
@@ -503,40 +364,7 @@ giatienSchema.methods.translateCacKinhTriTung = function translateCacKinhTriTung
  * ```
  * @param {string} lang 
  */
-giatienSchema.methods.translateAnTang = function translateAnTang(lang = 'nom') {
-    if (lang !== 'nom') {
-        throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
-    }
-    const giatien = this;
-    const address = giatien.anTang;
-
-    // if (some(address, item => item instanceof mongoose.Types.ObjectId)) {
-    //     return Promise.reject(new Error('bạn quên chưa gọi hàm populate() để lấy các thông tin an táng của gia tiên'));
-    // }
-
-    // chuyển sang mảng [[areaUnit, location], ...]
-    // const translateDirectFromDB = []; // debug
-
-    // const addressPairs = map(address, item => {
-    //     const { qn, nom, dcType } = item; // tên địa danh
-    //     const dvhcQn = dcType ? (dcType.qn || null) : null;
-    //     const dvhcNom = dcType ? (dcType.nom || null) : null;
-    //     translateDirectFromDB.push([dvhcNom, nom]);
-    //     return [dvhcQn, qn];
-    // });
-
-    const addressPairs = (address || []).map((item) => {
-        const { dvhc, diaChi } = item;
-        return [dvhc, diaChi];
-    });
-
-    // console.log('kết quả địa chỉ dịch trực tiếp từ DB', translateDirectFromDB);
-    // console.log('addressPairs', addressPairs);
-
-    // nếu hoạt động chính xác thì kết quả dịch bằng translator và dịch trực tiếp từ db phải giống nhau
-    // tuy nhiên chúng ta sử dụng translator để đảm bảo cấu trúc dữ liệu trả về có chung format.
-    return Translator.instance.translateAddress(addressPairs, lang);
-};
+giatienSchema.methods.translateAnTang = function translateAnTang(lang = 'nom') { return METHODS.translateAnTang(this, lang); };
 
 
 const GiaTienModel = mongoose.model('GiaTien', giatienSchema);

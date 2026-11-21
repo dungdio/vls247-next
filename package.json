@@ -1,8 +1,8 @@
 {
   "name": "vls247",
-  "version": "0.2.0-p1",
+  "version": "0.3.0-p2.0",
   "private": true,
-  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P1: engine DI + Fastify API + auth + migration.",
+  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P2.0: engine render trên snapshot plain-data, không cần Mongoose/MongoDB.",
   "//": "no \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
   "engines": {
     "node": ">=18"
@@ -12,8 +12,10 @@
     "migrate": "node scripts/migrate.mjs",
     "api": "node packages/api/src/server.mjs",
     "test:golden": "node packages/engine/build.mjs && node tests/golden/render.mjs",
+    "test:snapshot": "node packages/engine/build.mjs && node --test tests/snapshot/parity.test.mjs",
+    "test:codec": "node packages/engine/build.mjs && node --test tests/snapshot/codec.test.mjs",
     "test:api": "node --test tests/api/",
-    "test": "npm run test:golden && npm run test:api",
+    "test": "npm run test:golden && npm run test:snapshot && npm run test:codec && npm run test:api",
     "golden:ref": "node scripts/golden-ref.mjs"
   },
   "dependencies": {
