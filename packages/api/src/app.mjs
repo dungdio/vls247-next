@@ -17,6 +17,9 @@ import { userDto, householdDto, personDto, templateDto } from './dto.mjs';
 const { ObjectId } = mongoose.mongo;
 
 const DEFAULT_TENANT = process.env.VLS_DEFAULT_TENANT || 'legacy';
+// Mặc định: mỗi tài khoản tự đăng ký = 1 tenant riêng ("mỗi thầy 1 dữ liệu riêng").
+// VLS_SINGLE_TENANT=true thì mọi tài khoản dùng chung DEFAULT_TENANT (chế độ 1 thầy / dữ liệu migrate sẵn).
+const SINGLE_TENANT = process.env.VLS_SINGLE_TENANT === 'true';
 const LIMIT_DEFAULT = 20;
 const LIMIT_MAX = 100;
 
@@ -68,7 +71,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
         const doc = {
             email,
             passwordHash: await hashPassword(req.body.password),
-            tenantId: DEFAULT_TENANT,
+            tenantId: SINGLE_TENANT ? DEFAULT_TENANT : `t_${new ObjectId().toHexString()}`,
             role: 'owner',
             createdAt: new Date(),
         };

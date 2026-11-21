@@ -20,6 +20,11 @@ const EMAIL = 'e2e@vls.local';
 
 const skip = FONTS ? false : 'cần VLS_FONTS_DIR để render';
 
+// Dữ liệu migrate nằm ở tenant `legacy` -> chạy chế độ 1 tenant để user test thấy nó.
+// Phải set TRƯỚC khi import app.mjs (module đọc env lúc import).
+process.env.VLS_DEFAULT_TENANT = 'legacy';
+process.env.VLS_SINGLE_TENANT = 'true';
+
 const { connect } = await import('../../packages/api/src/db.mjs');
 const { buildApp } = await import('../../packages/api/src/app.mjs');
 const engine = require('../../packages/engine/dist/engine.cjs');
@@ -28,7 +33,6 @@ let db, app, access, token;
 
 before(async () => {
     if (skip) return;
-    process.env.VLS_DEFAULT_TENANT = 'legacy';
     db = await connect(URI);
     access = await engine.createModelsAccess({ uri: URI });
     await engine.init({ access });

@@ -4,7 +4,8 @@
  * Chạy: node --test tests/api/
  * Cần: mongod đang chạy (VLS_TEST_URI, mặc định db vls2 trên 7102).
  *
- * Fixture dùng tenant riêng `test` và dọn sạch trước/sau, nên dữ liệu migrate
+ * Fixture: mỗi tài khoản tự đăng ký có tenant riêng (`t_<oid>`), nên dọn theo
+ * danh sách user email `@test.local` thay vì một tenant cố định. Dữ liệu migrate
  * (tenant `legacy`) không bị ảnh hưởng.
  */
 import test, { before, after } from 'node:test';
@@ -12,9 +13,9 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 
 process.env.VLS_DEFAULT_TENANT = 'test';
+process.env.VLS_SINGLE_TENANT = 'false';
 
 const URI = process.env.VLS_TEST_URI || 'mongodb://127.0.0.1:7102/vls2';
-const TENANT = 'test';
 const { ObjectId } = mongoose.mongo;
 
 const { connect } = await import('../../packages/api/src/db.mjs');
@@ -23,19 +24,30 @@ const { buildApp } = await import('../../packages/api/src/app.mjs');
 let db;
 let app;
 let token;
+let tenantId;
 let householdId;
 
 const auth = () => ({ authorization: `Bearer ${token}` });
 
+// Dọn mọi dữ liệu của các tenant thuộc user test (email @test.local).
+async function cleanupTestTenants() {
+    const users = await db.collections.users.find({ email: /@test\.local$/ }).toArray();
+    const ids = [...new Set(users.map(u => u.tenantId))];
+    for (const c of Object.values(db.collections)) {
+        if (ids.length) await c.deleteMany({ tenantId: { $in: ids } });
+    }
+    await db.collections.users.deleteMany({ email: /@test\.local$/ });
+}
+
 before(async () => {
     db = await connect(URI);
-    for (const c of Object.values(db.collections)) await c.deleteMany({ tenantId: TENANT });
+    await cleanupTestTenants();
     app = buildApp({ db, engine: null, jwtSecret: 'test-secret' });
     await app.ready();
 });
 
 after(async () => {
-    for (const c of Object.values(db.collections)) await c.deleteMany({ tenantId: TENANT });
+    await cleanupTestTenants();
     await app.close();
     await db.close();
 });
@@ -56,9 +68,34 @@ test('register tạo user + token', async () => {
     const body = res.json();
     assert.ok(body.token);
     assert.equal(body.user.email, 'owner@test.local');
-    assert.equal(body.user.tenantId, TENANT);
+    assert.match(body.user.tenantId, /^t_[0-9a-f]{24}$/, 'tự đăng ký phải có tenant riêng');
     assert.equal(body.user.passwordHash, undefined, 'không được lộ hash');
     token = body.token;
+    tenantId = body.user.tenantId;
+});
+
+test('hai tài khoản đăng ký riêng -> tenant khác nhau, không thấy dữ liệu của nhau', async () => {
+    const other = await app.inject({
+        method: 'POST', url: '/v1/auth/register',
+        payload: { email: 'thay-khac@test.local', password: 'matkhau123' },
+    });
+    assert.equal(other.statusCode, 201);
+    const otherToken = other.json().token;
+    const otherTenant = other.json().user.tenantId;
+    assert.notEqual(otherTenant, tenantId);
+
+    // B chưa có hộ nào
+    const listB = await app.inject({ method: 'GET', url: '/v1/households', headers: { authorization: `Bearer ${otherToken}` } });
+    assert.equal(listB.json().total, 0);
+
+    // tạo hộ bên A, B không đọc được
+    const made = await app.inject({
+        method: 'POST', url: '/v1/households', headers: { authorization: `Bearer ${otherToken}` },
+        payload: { name: 'Hộ của thầy khác' },
+    });
+    assert.equal(made.statusCode, 201);
+    const peek = await app.inject({ method: 'GET', url: `/v1/households/${made.json().id}`, headers: auth() });
+    assert.equal(peek.statusCode, 404);
 });
 
 test('register trùng email -> 409', async () => {
@@ -203,7 +240,7 @@ test('cách ly tenant: không đọc được hộ của tenant khác', async ()
 
 test('templates: list + get + id sai', async () => {
     await db.collections.templates.insertOne({
-        _id: 999001, tenantId: TENANT, name: 'Mẫu test', lang: 'qn', kind: 'modern', placeholders: [], placeholdersCount: 0,
+        _id: 999001, tenantId, name: 'Mẫu test', lang: 'qn', kind: 'modern', placeholders: [], placeholdersCount: 0,
     });
     const list = await app.inject({ method: 'GET', url: '/v1/templates', headers: auth() });
     assert.equal(list.statusCode, 200);

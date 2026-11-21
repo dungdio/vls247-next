@@ -8,11 +8,19 @@
  *      (tenants, households, persons, templates, templateRules).
  *
  * Idempotent: mọi ghi đều replaceOne/updateOne upsert theo _id -> chạy lại nhiều lần
- * cho cùng kết quả. `--drop` xoá vls2 trước khi chạy (rollback = drop vls2).
+ * cho cùng kết quả.
+ *
+ * Chế độ:
+ *   --dry-run        đọc source, in kế hoạch (số bản ghi sẽ copy/chiếu), KHÔNG ghi gì vào target.
+ *   --drop           reset RENDER STORE (13 collection copy) rồi migrate lại. KHÔNG đụng
+ *                    `users` và dữ liệu domain do API tạo — rollback an toàn.
+ *   --reset-domain   (tuỳ chọn, nguy hiểm) xoá luôn tenants/households/persons/templates/
+ *                    templateRules. Bị chặn nếu có household không do migrate tạo, trừ khi --force.
  *
  * Source KHÔNG BAO GIỜ bị ghi: chỉ find / countDocuments / distinct / indexes.
  *
- * Chạy: node scripts/migrate.mjs [--drop] [--only=render|domain|all] [--src=uri] [--dst=uri]
+ * Chạy: node scripts/migrate.mjs [--dry-run] [--drop] [--reset-domain [--force]]
+ *                               [--only=render|domain|all] [--src=uri] [--dst=uri]
  */
 import mongoose from 'mongoose';
 
@@ -29,6 +37,9 @@ const flag = (name, def) => {
 const SRC = flag('src', process.env.VLS_SRC_URI || 'mongodb://127.0.0.1:7102/vls');
 const DST = flag('dst', process.env.VLS_DST_URI || 'mongodb://127.0.0.1:7102/vls2');
 const DROP = flag('drop', false) === true;
+const DRY = flag('dry-run', false) === true;
+const RESET_DOMAIN = flag('reset-domain', false) === true;
+const FORCE = flag('force', false) === true;
 const ONLY = flag('only', 'all');
 
 // Chỉ những collection mà engine (vendor/server/models + translator) đọc tới.
@@ -47,6 +58,12 @@ async function copyCollection(srcDb, dstDb, name) {
     const src = srcDb.collection(name);
     const dst = dstDb.collection(name);
     const total = await src.countDocuments();
+
+    if (DRY) {
+        log(`   ${name}: src=${total} (dry-run: không ghi)`);
+        return { name, src: total, dst: null, ok: true, planned: total, dryRun: true };
+    }
+
     let done = 0;
     let batch = [];
     const flush = async () => {
@@ -81,18 +98,21 @@ async function copyCollection(srcDb, dstDb, name) {
 
 const TENANT = 'legacy';
 
-async function buildDomain(dstDb) {
+async function buildDomain(srcDb, dstDb) {
     const now = new Date();
     const out = {};
+    // dry-run: đọc thẳng source (target sẽ không được ghi).
+    const readDb = DRY ? srcDb : dstDb;
+    const write = async (fn) => { if (!DRY) await fn(); };
 
-    await dstDb.collection('tenants').updateOne(
+    await write(() => dstDb.collection('tenants').updateOne(
         { _id: TENANT },
         { $set: { name: 'Việt Lạc Sớ (migrated)', active: true, updatedAt: now }, $setOnInsert: { createdAt: now } },
         { upsert: true },
-    );
+    ));
 
-    const khs = await dstDb.collection('khachhangs').find({}).toArray();
-    const tinchus = await dstDb.collection('tinchus').find({}).toArray();
+    const khs = await readDb.collection('khachhangs').find({}).toArray();
+    const tinchus = await readDb.collection('tinchus').find({}).toArray();
 
     const personCounts = new Map();
     for (const t of tinchus) {
@@ -101,7 +121,7 @@ async function buildDomain(dstDb) {
     }
 
     if (khs.length) {
-        await dstDb.collection('households').bulkWrite(khs.map(kh => ({
+        await write(() => dstDb.collection('households').bulkWrite(khs.map(kh => ({
             updateOne: {
                 filter: { _id: kh._id },
                 update: {
@@ -129,11 +149,11 @@ async function buildDomain(dstDb) {
                 },
                 upsert: true,
             },
-        })), { ordered: false });
+        })), { ordered: false }));
     }
 
     if (tinchus.length) {
-        await dstDb.collection('persons').bulkWrite(tinchus.map(t => ({
+        await write(() => dstDb.collection('persons').bulkWrite(tinchus.map(t => ({
             updateOne: {
                 filter: { _id: t._id },
                 update: {
@@ -158,16 +178,16 @@ async function buildDomain(dstDb) {
                 },
                 upsert: true,
             },
-        })), { ordered: false });
+        })), { ordered: false }));
     }
 
     // templates: metadata cho API. Payload (template đồ sộ, ~1.5MB/doc) vẫn nằm ở
     // vls2.longsos — engine đọc theo _id nên không cần nhân đôi dữ liệu.
-    const lsList = await dstDb.collection('longsos')
+    const lsList = await readDb.collection('longsos')
         .find({}, { projection: { _id: 1, name: 1, lang: 1, kind: 1, shortUID: 1, placeholders: 1 } })
         .toArray();
     if (lsList.length) {
-        await dstDb.collection('templates').bulkWrite(lsList.map(ls => ({
+        await write(() => dstDb.collection('templates').bulkWrite(lsList.map(ls => ({
             updateOne: {
                 filter: { _id: ls._id },
                 update: {
@@ -186,12 +206,12 @@ async function buildDomain(dstDb) {
                 },
                 upsert: true,
             },
-        })), { ordered: false });
+        })), { ordered: false }));
     }
 
-    const rules = await dstDb.collection('liemluatsos').find({}).toArray();
+    const rules = await readDb.collection('liemluatsos').find({}).toArray();
     if (rules.length) {
-        await dstDb.collection('templateRules').bulkWrite(rules.map(r => ({
+        await write(() => dstDb.collection('templateRules').bulkWrite(rules.map(r => ({
             updateOne: {
                 filter: { _id: r._id },
                 update: {
@@ -208,7 +228,18 @@ async function buildDomain(dstDb) {
                 },
                 upsert: true,
             },
-        })), { ordered: false });
+        })), { ordered: false }));
+    }
+
+    if (DRY) {
+        // Không ghi -> số "sẽ có" lấy từ nguồn, không đọc target.
+        out.tenants = 1;
+        out.households = khs.length;
+        out.persons = tinchus.length;
+        out.templates = lsList.length;
+        out.templateRules = rules.length;
+        out.dryRun = true;
+        return out;
     }
 
     out.tenants = await dstDb.collection('tenants').countDocuments();
@@ -233,27 +264,38 @@ async function orphanPersons(db) {
 
 async function integrity(srcDb, dstDb, srcCounts) {
     const problems = [];
+    const srcOrphan = await orphanPersons(srcDb);
+    const dstOrphan = DRY ? null : await orphanPersons(dstDb);
+
+    if (DRY) {
+        // dry-run không ghi gì -> không có gì để so với đích; chỉ báo hiện trạng nguồn.
+        return { problems, dryRun: true, skipped: 'so sánh nguồn/đích bỏ qua vì target không đổi', sourceOrphanPersons: srcOrphan, targetOrphanPersons: null, duplicateShortUID: null };
+    }
 
     // Dữ liệu nguồn THẬT SỰ có tinchu trỏ tới hoGiaDinh không tồn tại (4069 hộ được
     // tham chiếu, chỉ 266 hộ còn trong khachhangs). Đó là hiện trạng bản gốc, không
     // phải lỗi migrate -> so sánh nguồn vs đích để chứng minh không mất dữ liệu.
-    const srcOrphan = await orphanPersons(srcDb);
-    const dstOrphan = await orphanPersons(dstDb);
     if (srcOrphan !== dstOrphan) problems.push(`persons mồ côi: nguồn ${srcOrphan} != đích ${dstOrphan}`);
 
-    const dstHh = await dstDb.collection('households').countDocuments();
+    // Đếm theo PHẦN MIGRATE (tenant legacy). Dữ liệu người dùng tạo qua API (tenant t_*)
+    // nằm cùng collection nhưng không thuộc migration -> không được tính vào đây, nếu không
+    // lần chạy sau `--drop` (giữ dữ liệu mới) sẽ báo sai lệch.
+    const migrated = { tenantId: TENANT };
+
+    const dstHh = await dstDb.collection('households').countDocuments(migrated);
     if (srcCounts.khachhangs !== dstHh) problems.push(`households ${dstHh} != khachhangs ${srcCounts.khachhangs}`);
 
-    const dstPersons = await dstDb.collection('persons').countDocuments();
+    const dstPersons = await dstDb.collection('persons').countDocuments(migrated);
     if (srcCounts.tinchus !== dstPersons) problems.push(`persons ${dstPersons} != tinchus ${srcCounts.tinchus}`);
 
-    const dstTpl = await dstDb.collection('templates').countDocuments();
+    const dstTpl = await dstDb.collection('templates').countDocuments(migrated);
     if (srcCounts.longsos !== dstTpl) problems.push(`templates ${dstTpl} != longsos ${srcCounts.longsos}`);
 
-    const dstRules = await dstDb.collection('templateRules').countDocuments();
+    const dstRules = await dstDb.collection('templateRules').countDocuments(migrated);
     if (srcCounts.liemluatsos !== dstRules) problems.push(`templateRules ${dstRules} != liemluatsos ${srcCounts.liemluatsos}`);
 
     const dupShortUid = await dstDb.collection('templateRules').aggregate([
+        { $match: migrated },
         { $group: { _id: '$shortUID', n: { $sum: 1 } } },
         { $match: { n: { $gt: 1 } } },
         { $count: 'dups' },
@@ -261,11 +303,39 @@ async function integrity(srcDb, dstDb, srcCounts) {
 
     return {
         problems,
+        migratedOnly: `tenantId=${TENANT}`,
         sourceOrphanPersons: srcOrphan,
         targetOrphanPersons: dstOrphan,
         // ponytail: shortUID trùng là hệ quả của bug gốc (index unique bị mất) -> chỉ báo, không chặn.
         duplicateShortUID: (dupShortUid[0] && dupShortUid[0].dups) || 0,
     };
+}
+
+const DOMAIN_COLLECTIONS = ['tenants', 'households', 'persons', 'templates', 'templateRules'];
+
+/**
+ * Rollback/reset an toàn: chỉ xoá dữ liệu thuộc về migration.
+ *   - luôn: render store (13 collection copy) — xoá được rồi copy lại, không mất gì của người dùng.
+ *   - chỉ khi --reset-domain: các collection domain. `users` KHÔNG BAO GIỜ bị xoá ở đây.
+ * Kiểm tra household lạ TRƯỚC khi xoá bất cứ thứ gì, để lần chặn không để lại trạng thái nửa vời.
+ */
+async function resetTarget(dstDb) {
+    if (RESET_DOMAIN) {
+        const foreign = await dstDb.collection('households').countDocuments({ legacyId: { $exists: false } });
+        if (foreign && !FORCE) {
+            throw new Error(`--reset-domain: có ${foreign} household KHÔNG do migrate tạo (thiếu legacyId). Thêm --force nếu chắc chắn muốn xoá.`);
+        }
+    }
+    const cleared = [];
+    const drop = async (name) => {
+        const n = await dstDb.collection(name).countDocuments();
+        if (!n) return;
+        await dstDb.collection(name).deleteMany({});
+        cleared.push(`${name}:${n}`);
+    };
+    for (const name of LEGACY_COLLECTIONS) await drop(name);
+    if (RESET_DOMAIN) for (const name of DOMAIN_COLLECTIONS) await drop(name);
+    return cleared;
 }
 
 async function main() {
@@ -279,12 +349,15 @@ async function main() {
     if (srcDb.databaseName === dstDb.databaseName) throw new Error('source và target trùng database — từ chối chạy');
 
     if (DROP) {
-        await dstDb.dropDatabase();
-        log(`--drop: đã xoá ${dstDb.databaseName}`);
-        dstDb = dstClient.db();
+        if (DRY) {
+            log('--dry-run: bỏ qua --drop (không ghi gì)');
+        } else {
+            const cleared = await resetTarget(dstDb);
+            log(`--drop: đã reset ${cleared.length} collection (${cleared.join(', ') || 'rỗng'}) — users/domain giữ nguyên${RESET_DOMAIN ? ' (trừ domain)' : ''}`);
+        }
     }
 
-    const report = { src: SRC, dst: DST, startedAt: new Date(t0).toISOString() };
+    const report = { src: SRC, dst: DST, dryRun: DRY, startedAt: new Date(t0).toISOString() };
 
     if (ONLY !== 'domain') {
         log('\n[1/3] render store');
@@ -295,7 +368,7 @@ async function main() {
 
     if (ONLY !== 'render') {
         log('\n[2/3] domain projection');
-        report.domain = await buildDomain(dstDb);
+        report.domain = await buildDomain(srcDb, dstDb);
     }
 
     log('\n[3/3] integrity');
@@ -303,7 +376,8 @@ async function main() {
     for (const name of LEGACY_COLLECTIONS) srcCounts[name] = await srcDb.collection(name).countDocuments();
     report.integrity = await integrity(srcDb, dstDb, srcCounts);
     for (const p of report.integrity.problems) log(`   PROBLEM: ${p}`);
-    if (!report.integrity.problems.length) log('   OK — không có vấn đề toàn vẹn');
+    if (report.integrity.dryRun) log(`   (dry-run) ${report.integrity.skipped}`);
+    else if (!report.integrity.problems.length) log('   OK — không có vấn đề toàn vẹn');
     if (report.integrity.sourceOrphanPersons) {
         log(`   note: nguồn có ${report.integrity.sourceOrphanPersons} tinchu mồ côi (hiện trạng bản gốc, giữ nguyên)`);
     }
@@ -312,7 +386,8 @@ async function main() {
     }
 
     report.ms = Date.now() - t0;
-    log(`\nmigrate ${report.integrity.problems.length ? 'DONE (có cảnh báo)' : 'OK'} — ${report.ms} ms`);
+    const verdict = report.integrity.problems.length ? 'DONE (có cảnh báo)' : 'OK';
+    log(`\nmigrate ${verdict}${DRY ? ' [DRY-RUN — không ghi gì]' : ''} — ${report.ms} ms`);
     console.log('\n' + JSON.stringify(report, null, 2));
 
     await srcClient.close();
