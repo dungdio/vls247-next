@@ -12,8 +12,10 @@ Muốn chạy golden test phải trỏ tới bản cài cũ trên máy.
 byte-for-byte so với bản gốc trên 5 template mẫu (tradition + modern).
 
 **P1 — engine DI + Fastify API + auth + migration.** Engine nhận dữ liệu qua `access` injection
-(không biết URI/Mongoose), API có JWT auth + tenant scoping, `vls` migrate sang `vls2` idempotent
-và render trên `vls2` vẫn khớp 7/7 baseline. Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
+(không biết URI/Mongoose), API có JWT auth + tenant scoping (mỗi tài khoản 1 tenant riêng, hoặc
+`VLS_SINGLE_TENANT=true` để dùng chung dữ liệu migrate), `vls` migrate sang `vls2` idempotent
+(có `--dry-run`, reset không xoá `users`), và render trên `vls2` vẫn khớp 7/7 baseline.
+Chi tiết + bằng chứng: [`docs/P1.md`](docs/P1.md).
 
 Chưa làm: PDF/print (P2), UI (P3), mobile (P4), read-model thuần thay Document legacy (P2).
 
@@ -44,10 +46,11 @@ $env:VLS_FONTS_DIR = 'D:\VietLac\VLSo247\fonts'      # nom\ + qn\
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls'
 npm run test:golden
 
-node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi)
+node scripts/migrate.mjs --dry-run                    # xem kế hoạch, không ghi gì
+node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi; giữ users + dữ liệu API)
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
 npm run test:golden                                   # 7/7 sau migrate
-npm run test:api                                      # 20/20
+npm run test:api                                      # 21/21 (cần VLS_FONTS_DIR cho 3 e2e)
 
 $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
 ```
