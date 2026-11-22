@@ -231,6 +231,31 @@ async function buildDomain(srcDb, dstDb) {
         })), { ordered: false }));
     }
 
+    // bộ sớ: nguồn `bosos` chỉ có {name, active, cacLongSo[]} -> domain giữ đúng nghĩa
+    // (tên + danh sách mẫu), không thêm trường suy diễn.
+    const sets = await readDb.collection('bosos')
+        .find({}, { projection: { name: 1, active: 1, cacLongSo: 1, createdAt: 1, latestModified: 1 } })
+        .toArray();
+    if (sets.length) {
+        await write(() => dstDb.collection('templateSets').bulkWrite(sets.map(s => ({
+            updateOne: {
+                filter: { _id: s._id },
+                update: {
+                    $set: {
+                        tenantId: TENANT,
+                        name: s.name || '',
+                        active: s.active !== false,
+                        templateIds: s.cacLongSo || [],
+                        templateCount: (s.cacLongSo || []).length,
+                        updatedAt: now,
+                    },
+                    $setOnInsert: { createdAt: now },
+                },
+                upsert: true,
+            },
+        })), { ordered: false }));
+    }
+
     if (DRY) {
         // Không ghi -> số "sẽ có" lấy từ nguồn, không đọc target.
         out.tenants = 1;
@@ -238,6 +263,7 @@ async function buildDomain(srcDb, dstDb) {
         out.persons = tinchus.length;
         out.templates = lsList.length;
         out.templateRules = rules.length;
+        out.templateSets = sets.length;
         out.dryRun = true;
         return out;
     }
@@ -247,6 +273,7 @@ async function buildDomain(srcDb, dstDb) {
     out.persons = await dstDb.collection('persons').countDocuments();
     out.templates = await dstDb.collection('templates').countDocuments();
     out.templateRules = await dstDb.collection('templateRules').countDocuments();
+    out.templateSets = await dstDb.collection('templateSets').countDocuments();
 
     await dstDb.collection('households').createIndex({ tenantId: 1, name: 1 });
     await dstDb.collection('households').createIndex({ tenantId: 1, updatedAt: -1 });
@@ -254,6 +281,7 @@ async function buildDomain(srcDb, dstDb) {
     await dstDb.collection('persons').createIndex({ tenantId: 1, nameRaw: 1 });
     await dstDb.collection('templates').createIndex({ tenantId: 1, lang: 1, kind: 1 });
     await dstDb.collection('templateRules').createIndex({ tenantId: 1, longSoId: 1 });
+    await dstDb.collection('templateSets').createIndex({ tenantId: 1, name: 1 });
     return out;
 }
 
@@ -294,6 +322,9 @@ async function integrity(srcDb, dstDb, srcCounts) {
     const dstRules = await dstDb.collection('templateRules').countDocuments(migrated);
     if (srcCounts.liemluatsos !== dstRules) problems.push(`templateRules ${dstRules} != liemluatsos ${srcCounts.liemluatsos}`);
 
+    const dstSets = await dstDb.collection('templateSets').countDocuments(migrated);
+    if (srcCounts.bosos !== dstSets) problems.push(`templateSets ${dstSets} != bosos ${srcCounts.bosos}`);
+
     const dupShortUid = await dstDb.collection('templateRules').aggregate([
         { $match: migrated },
         { $group: { _id: '$shortUID', n: { $sum: 1 } } },
@@ -311,7 +342,7 @@ async function integrity(srcDb, dstDb, srcCounts) {
     };
 }
 
-const DOMAIN_COLLECTIONS = ['tenants', 'households', 'persons', 'templates', 'templateRules'];
+const DOMAIN_COLLECTIONS = ['tenants', 'households', 'persons', 'templates', 'templateRules', 'templateSets'];
 
 /**
  * Rollback/reset an toàn: chỉ xoá dữ liệu thuộc về migration.

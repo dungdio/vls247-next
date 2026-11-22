@@ -1,9 +1,9 @@
 {
   "name": "vls247",
-  "version": "0.3.0-p2.0",
+  "version": "0.4.0-p2.1",
   "private": true,
-  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P2.0: engine render trên snapshot plain-data, không cần Mongoose/MongoDB.",
-  "//": "no \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
+  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P2.0: engine render trÃªn snapshot plain-data, khÃ´ng cáº§n Mongoose/MongoDB.",
+  "//": "no \"type\":\"module\" â€” vendor/server cá»§a báº£n cÅ© lÃ  CJS mixed ESM, Ã©p ESM sáº½ vá»¡ (schema.plugin nháº­n {default}). File .mjs cá»§a mÃ¬nh váº«n lÃ  ESM theo Ä‘uÃ´i.",
   "engines": {
     "node": ">=18"
   },

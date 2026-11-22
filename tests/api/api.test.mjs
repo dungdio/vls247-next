@@ -29,7 +29,16 @@ let householdId;
 
 const auth = () => ({ authorization: `Bearer ${token}` });
 
-// Dọn mọi dữ liệu của các tenant thuộc user test (email @test.local).
+// Dọn mọi dữ liệu của các tenant thuộc user test (email @test.local) + fixture P2.1
+// (payload `longsos` và tenant giả `t_other` không nằm trong tenant của user test).
+const FIXTURE = {
+    setId: new ObjectId(),
+    ruleId: new ObjectId(),
+    otherSetId: new ObjectId(),
+    templateIds: [999001, 999003, 999004],
+};
+const FIXTURE_IDS = [FIXTURE.setId, FIXTURE.ruleId, FIXTURE.otherSetId];
+
 async function cleanupTestTenants() {
     const users = await db.collections.users.find({ email: /@test\.local$/ }).toArray();
     const ids = [...new Set(users.map(u => u.tenantId))];
@@ -37,6 +46,12 @@ async function cleanupTestTenants() {
         if (ids.length) await c.deleteMany({ tenantId: { $in: ids } });
     }
     await db.collections.users.deleteMany({ email: /@test\.local$/ });
+    // Fixture P2.1: payload trong `longsos` không có tenantId, tenant giả 't_other' không
+    // thuộc user test -> dọn tường minh để test chạy lại được (idempotent).
+    await db.collections.templates.deleteMany({ $or: [{ _id: { $in: FIXTURE.templateIds } }, { tenantId: 't_other' }] });
+    await db.collections.templatePayloads.deleteMany({ _id: { $in: FIXTURE.templateIds } });
+    await db.collections.templateRules.deleteMany({ $or: [{ _id: { $in: FIXTURE_IDS } }, { tenantId: 't_other' }] });
+    await db.collections.templateSets.deleteMany({ $or: [{ _id: { $in: FIXTURE_IDS } }, { tenantId: 't_other' }] });
 }
 
 before(async () => {
@@ -239,9 +254,9 @@ test('cách ly tenant: không đọc được hộ của tenant khác', async ()
 });
 
 test('templates: list + get + id sai', async () => {
-    await db.collections.templates.insertOne({
+    await db.collections.templates.replaceOne({ _id: 999001 }, {
         _id: 999001, tenantId, name: 'Mẫu test', lang: 'qn', kind: 'modern', placeholders: [], placeholdersCount: 0,
-    });
+    }, { upsert: true });
     const list = await app.inject({ method: 'GET', url: '/v1/templates', headers: auth() });
     assert.equal(list.statusCode, 200);
     assert.equal(list.json().total, 1);
@@ -264,4 +279,78 @@ test('render khi engine chưa nạp -> 503', async () => {
     });
     assert.equal(res.statusCode, 503);
     assert.equal(res.json().error.code, 'ENGINE_UNAVAILABLE');
+});
+
+// ---------------- P2.1: bộ sớ, liêm luật, payload ----------------
+const { setId, ruleId, otherSetId } = FIXTURE;
+
+test('bộ sớ: tạo fixture cho tenant hiện tại và tenant khác', async () => {
+    // replaceOne+upsert: chạy lại test không bị E11000 vì id cố định.
+    await db.collections.templateSets.replaceOne({ _id: setId }, {
+        _id: setId, tenantId, name: 'Bộ test', active: true, templateIds: [999001, 999003], templateCount: 2,
+    }, { upsert: true });
+    await db.collections.templateRules.replaceOne({ _id: ruleId }, {
+        _id: ruleId, tenantId, longSoId: 999001, shortUID: 'TESTSET1', name: 'Mẫu test', lang: 'qn',
+        config: { 'Lòng sớ': { 'Chủ hộ': true } }, createdAt: new Date(), updatedAt: new Date(),
+    }, { upsert: true });
+    await db.collections.templatePayloads.replaceOne({ _id: 999001 }, {
+        _id: 999001, name: 'Mẫu test', lang: 'qn', kind: 'modern',
+        template: { paperSize: { cells: [{ qn: { word: 'A' } }] } },
+    }, { upsert: true });
+    // tenant khác: cùng dữ liệu nhưng phải bị 404
+    await db.collections.templateSets.replaceOne({ _id: otherSetId }, {
+        _id: otherSetId, tenantId: 't_other', name: 'Bộ khác', templateIds: [999001],
+    }, { upsert: true });
+    assert.ok(setId && ruleId && otherSetId);
+});
+
+test('bộ sớ: list + chi tiết có template thành viên', async () => {
+    const list = await app.inject({ method: 'GET', url: '/v1/template-sets', headers: auth() });
+    assert.equal(list.statusCode, 200);
+    const body = list.json();
+    assert.equal(body.total, 1, 'chỉ thấy bộ của tenant mình');
+    assert.equal(body.items[0].name, 'Bộ test');
+    assert.equal(body.items[0].templateCount, 2);
+
+    const one = await app.inject({ method: 'GET', url: `/v1/template-sets/${setId}`, headers: auth() });
+    assert.equal(one.statusCode, 200);
+    assert.deepEqual(one.json().templates.map(t => t.id), ['999001'], 'chỉ resolve mẫu tồn tại');
+
+    const q = await app.inject({ method: 'GET', url: '/v1/template-sets?q=khong-co', headers: auth() });
+    assert.equal(q.json().total, 0);
+});
+
+test('bộ sớ: id sai -> 400, của tenant khác -> 404', async () => {
+    const bad = await app.inject({ method: 'GET', url: '/v1/template-sets/abc', headers: auth() });
+    assert.equal(bad.statusCode, 400);
+    assert.equal(bad.json().error.code, 'BAD_ID');
+
+    const other = await app.inject({ method: 'GET', url: `/v1/template-sets/${otherSetId}`, headers: auth() });
+    assert.equal(other.statusCode, 404);
+});
+
+test('liêm luật: đọc được config của mẫu, mẫu không có -> 404', async () => {
+    const ok = await app.inject({ method: 'GET', url: '/v1/templates/999001/rules', headers: auth() });
+    assert.equal(ok.statusCode, 200);
+    const body = ok.json();
+    assert.equal(body.templateId, '999001');
+    assert.equal(body.shortUID, 'TESTSET1');
+    assert.equal(body.config['Lòng sớ']['Chủ hộ'], true, 'config giữ nguyên khoá tiếng Việt');
+
+    const none = await app.inject({ method: 'GET', url: '/v1/templates/999003/rules', headers: auth() });
+    assert.equal(none.statusCode, 404);
+});
+
+test('payload: trả bố cục mẫu, không lộ mẫu của tenant khác', async () => {
+    const ok = await app.inject({ method: 'GET', url: '/v1/templates/999001/payload', headers: auth() });
+    assert.equal(ok.statusCode, 200);
+    const body = ok.json();
+    assert.equal(body.templateId, '999001');
+    assert.equal(body.template.paperSize.cells[0].qn.word, 'A');
+    assert.equal(body._id, undefined, 'không trả document thô');
+
+    // template của tenant khác: fixture tạo ở tenant riêng phải bị 404
+    await db.collections.templates.replaceOne({ _id: 999004 }, { _id: 999004, tenantId: 't_other', name: 'Mẫu khác', lang: 'qn', kind: 'modern' }, { upsert: true });
+    const other = await app.inject({ method: 'GET', url: '/v1/templates/999004/payload', headers: auth() });
+    assert.equal(other.statusCode, 404);
 });

@@ -12,7 +12,7 @@ import cors from '@fastify/cors';
 import mongoose from 'mongoose';
 
 import { hashPassword, verifyPassword, passwordPolicy } from './password.mjs';
-import { userDto, householdDto, personDto, templateDto } from './dto.mjs';
+import { userDto, householdDto, personDto, templateDto, templateSetDto, templateRuleDto } from './dto.mjs';
 
 const { ObjectId } = mongoose.mongo;
 
@@ -32,7 +32,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
 
     const app = Fastify({ logger });
-    const { users, households, persons, templates } = db.collections;
+    const { users, households, persons, templates, templateRules, templateSets, templatePayloads } = db.collections;
 
     app.register(cors, { origin: true });
     app.register(jwt, { secret: jwtSecret });
@@ -249,6 +249,65 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
         const doc = await templates.findOne({ _id: id, tenantId: req.user.tenantId });
         if (!doc) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         return templateDto(doc);
+    });
+
+    // Liêm luật in của một mẫu (nhóm + tuỳ chọn). Trả đúng config gốc; mã hoá ổn định
+    // cho form sửa sớ là việc của P2.3.
+    app.get('/v1/templates/:id/rules', { preHandler: authenticate }, async (req, reply) => {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return fail(reply, 400, 'BAD_ID', 'id phải là số nguyên');
+        const tpl = await templates.findOne({ _id: id, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const rule = await templateRules.findOne({ tenantId: req.user.tenantId, longSoId: id });
+        if (!rule) return fail(reply, 404, 'NOT_FOUND', 'Mẫu sớ chưa có liêm luật');
+        return templateRuleDto(rule);
+    });
+
+    // Payload template (bố cục ô chữ, ≈1,5 MB/doc) đọc từ render store. Chỉ trả sau khi
+    // đã xác nhận template thuộc tenant -> không lộ mẫu của thầy khác.
+    app.get('/v1/templates/:id/payload', { preHandler: authenticate }, async (req, reply) => {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return fail(reply, 400, 'BAD_ID', 'id phải là số nguyên');
+        const tpl = await templates.findOne({ _id: id, tenantId: req.user.tenantId });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const payload = await templatePayloads.findOne(
+            { _id: tpl._id },
+            { projection: { template: 1, name: 1, lang: 1, kind: 1, shortUID: 1 } }
+        );
+        if (!payload) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy dữ liệu mẫu sớ');
+        return {
+            templateId: String(tpl._id),
+            name: String(payload.name || ''),
+            lang: String(payload.lang || ''),
+            kind: String(payload.kind || ''),
+            shortUID: String(payload.shortUID || ''),
+            template: payload.template || null,
+        };
+    });
+
+    // ---------------- bộ sớ ----------------
+    app.get('/v1/template-sets', { preHandler: authenticate }, async (req) => {
+        const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
+        const offset = Math.max(Number(req.query.offset) || 0, 0);
+        const filter = { tenantId: req.user.tenantId };
+        if (req.query.q) filter.name = { $regex: String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+        const [items, total] = await Promise.all([
+            templateSets.find(filter).sort({ name: 1 }).skip(offset).limit(limit).toArray(),
+            templateSets.countDocuments(filter),
+        ]);
+        return { items: items.map(templateSetDto), total, limit, offset };
+    });
+
+    app.get('/v1/template-sets/:id', { preHandler: authenticate }, async (req, reply) => {
+        const oid = asOid(req.params.id);
+        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
+        const set = await templateSets.findOne({ _id: oid, tenantId: req.user.tenantId });
+        if (!set) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy bộ sớ');
+        const members = await templates
+            .find({ tenantId: req.user.tenantId, _id: { $in: set.templateIds || [] } })
+            .sort({ _id: 1 })
+            .toArray();
+        return { ...templateSetDto(set), templates: members.map(templateDto) };
     });
 
     // ---------------- render ----------------

@@ -52,3 +52,26 @@ export const templateDto = (t) => ({
     placeholdersCount: t.placeholdersCount || (t.placeholders || []).length,
     placeholders: (t.placeholders || []).map(str),
 });
+
+export const templateSetDto = (s) => ({
+    id: String(s._id),
+    name: str(s.name),
+    active: s.active !== false,
+    templateCount: s.templateCount || (s.templateIds || []).length,
+    createdAt: iso(s.createdAt),
+    updatedAt: iso(s.updatedAt),
+});
+
+/**
+ * Liêm luật (config) có khoá tiếng Việt do người dùng đặt ("Lòng sớ", "Địa chỉ"…).
+ * P2.1 trả đúng dữ liệu gốc; map sang mã ổn định thuộc P2.3 (khi có form sửa sớ).
+ */
+export const templateRuleDto = (r) => ({
+    id: String(r._id),
+    templateId: String(r.longSoId),
+    shortUID: str(r.shortUID),
+    name: str(r.name),
+    lang: str(r.lang),
+    config: r.config || {},
+    updatedAt: iso(r.updatedAt),
+});

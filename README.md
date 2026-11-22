@@ -22,7 +22,12 @@ khi encode, DB chỉ được đọc trong loader. Render từ snapshot **không
 byte-for-byte với bản gốc: `GOLDEN OK — 10/10`, test `33/33`.
 Chi tiết + bằng chứng + giới hạn còn lại: [`docs/P2.0.md`](docs/P2.0.md).
 
-Chưa làm: PDF/print (P2), UI (P3), mobile (P4), đóng gói dictionary để render offline trên máy khác.
+**P2.1 — API mẫu sớ / bộ sớ / liêm luật.** Đọc được metadata 744 mẫu, 26 bộ sớ (resolve thành viên),
+liêm luật in của từng mẫu, và payload bố cục (5 khổ giấy × 552 ô/mẫu) — tất cả lọc theo tenant.
+Chi tiết: [`docs/P2.1.md`](docs/P2.1.md).
+
+Chưa làm: PDF/print agent (P2.2), sửa chữ trong sớ (P2.3), UI (P3), mobile (P4), đóng gói dictionary
+để render offline trên máy khác.
 
 ## Cấu trúc
 
@@ -43,7 +48,7 @@ tests/api/           # contract test (node:test + fastify.inject) + e2e render
 scripts/migrate.mjs  # vls (read-only) -> vls2: render store + domain + integrity
 scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ (GOLDEN_SPEC="id:family,...")
 scripts/dev/         # công cụ một lần: extract/rewire/check method, probe codec, diff snapshot
-docs/P1.md, docs/P2.0.md
+docs/DISCOVERY.md, docs/P1.md, docs/P2.0.md, docs/P2.1.md
 ```
 
 ## Chạy
@@ -62,7 +67,7 @@ node scripts/migrate.mjs --dry-run                    # xem kế hoạch, không
 node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi; giữ users + dữ liệu API)
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
 npm run test:golden                                   # 10/10 sau migrate
-npm run test:api                                      # 21/21 (cần VLS_FONTS_DIR cho 3 e2e)
+npm run test:api                                      # 26/26 (cần VLS_FONTS_DIR cho 3 e2e)
 
 $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
 ```
