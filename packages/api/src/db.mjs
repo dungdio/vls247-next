@@ -23,6 +23,8 @@ export async function connect(uri) {
             templateRules: db.collection('templateRules'),
             templateSets: db.collection('templateSets'),
             printJobs: db.collection('printJobs'),
+            // Override chữ theo (tenant, template, hộ) — sửa chữ trên MỘT bản sớ.
+            soOverrides: db.collection('soOverrides'),
             // Render store do migrate copy từ bản cài gốc; engine đọc theo `_id` nên
             // payload template (≈1,5 MB/doc) không nhân đôi sang collection domain.
             templatePayloads: db.collection('longsos'),

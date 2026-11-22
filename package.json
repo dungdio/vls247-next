@@ -1,6 +1,6 @@
 {
   "name": "vls247",
-  "version": "0.5.0-p2.2",
+  "version": "0.6.0-p2.3",
   "private": true,
   "description": "Việt Lạc Sớ - bản viết lại (web core + Android PWA + print agent). P2.2: PDF đúng khổ mm, font Hán Nôm nhúng, print agent Windows.",
   "//": "không đặt \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
@@ -18,7 +18,9 @@
     "test:api": "node --test tests/api/",
     "test:pdf": "node --test tests/pdf/",
     "test:print": "node --test tests/print/",
-    "test": "npm run test:golden && npm run test:snapshot && npm run test:codec && npm run test:api && npm run test:pdf && npm run test:print",
+    "test:e2e": "node packages/engine/build.mjs && node --test tests/e2e/",
+    "test:web": "node packages/engine/build.mjs && node --test tests/web/",
+    "test": "npm run test:golden && npm run test:snapshot && npm run test:codec && npm run test:api && npm run test:pdf && npm run test:print && npm run test:e2e && npm run test:web",
     "golden:ref": "node scripts/golden-ref.mjs"
   },
   "dependencies": {

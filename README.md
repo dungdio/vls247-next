@@ -31,7 +31,13 @@ Chi tiết: [`docs/P2.1.md`](docs/P2.1.md).
 Hàng đợi in `queued → claimed → printed|failed` + agent Windows (`--dry-run` để nghiệm thu không cần
 máy in thật). Chi tiết + số đo: [`docs/P2.2.md`](docs/P2.2.md).
 
-Chưa làm: sửa chữ trong sớ (P2.3), UI (P3), mobile (P4), đóng gói dictionary để render offline trên máy khác.
+**P2.3 — sửa dữ liệu và sửa chữ trên sớ (core editing).** Write API cho tín chủ / địa chỉ / cung /
+override chữ từng bản sớ (optimistic concurrency `rev` → 409, soft delete, tenant isolation), editor
+`packages/web` mobile-first (4 tab + preview + PDF + tạo việc in), print job đóng băng `snapshotJson`.
+Test thật: golden 10/10, api 32/32, e2e 13/13, editor browser 390×844 1/1.
+Chi tiết: [`docs/P2.3.md`](docs/P2.3.md) · nghiên cứu gốc: [`docs/P2.3-research.md`](docs/P2.3-research.md).
+
+Chưa làm: conflict UI 2 phiên trong browser, PWA/offline (P3/P4), đóng gói dictionary để render offline trên máy khác.
 
 ## Cấu trúc
 

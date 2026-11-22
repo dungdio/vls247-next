@@ -336,8 +336,16 @@ class VlsTplEngine {
         const { longsoId, name, lang } = lsData;
         const [vlstpl, lshtml, fontSizeScale] =
             this.doGenlsHTML(lsData, dataOfPlaceholders, cellsConfigRuntime, printingConfig, 1.0, 0, isPreview);
+        // Hook đọc-only cho tầng trên (liệt kê ô chữ để sửa). Không ảnh hưởng kết quả render.
+        if (typeof this.cellsHook === 'function') {
+            try {
+                this.cellsHook(lsData, vlstpl);
+            } catch (hookError) {
+                Logger.error('cellsHook lỗi', hookError);
+            }
+        }
         // cập nhật lại cấu hình lòng sớ nếu cần thiết
-        if (!isEmpty(cellsConfigRuntime)) {
+        if (!isEmpty(cellsConfigRuntime) && this.allowTemplateWrite !== false) {
             // return updateLongso(longsoId, { template: vlstpl.toJson(1 / fontSizeScale) })
             //     .then(() => {
             //         Logger.debug(`Sinh mã HTML của lòng sớ ${longsoId} thành công`);

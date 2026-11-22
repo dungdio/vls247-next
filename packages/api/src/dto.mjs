@@ -84,6 +84,10 @@ export const printJobDto = (j) => ({
     printer: str(j.printer),
     status: str(j.status),
     claimedBy: str(j.claimedBy),
+    // Nội dung đã đóng băng lúc tạo job: client/agent đối chiếu được đúng bản đã xác nhận.
+    contentSha256: str(j.contentSha256),
+    pages: j.pages === undefined || j.pages === null ? null : Number(j.pages),
+    dryRun: !!j.dryRun,
     error: j.error ? str(j.error) : null,
     createdAt: iso(j.createdAt),
     claimedAt: iso(j.claimedAt),

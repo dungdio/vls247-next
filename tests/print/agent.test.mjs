@@ -37,13 +37,18 @@ let outDir;
 
 // PDF giả: đủ để agent coi là file PDF và ghi ra đĩa.
 const FAKE_PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n', 'latin1');
+const FAKE_OUTPUT = { worships: [{ lshtml: '<div>x</div>' }] };
 const fakeEngine = {
-    buildSnapshot: async () => ({ output: { worships: [{ lshtml: '<div>x</div>' }] } }),
+    // Print job đóng băng nội dung tại lúc tạo: snapshot được lưu vào job, PDF render từ đó.
+    buildSnapshot: async () => ({ snapshot: { v: 1, longsoId: TEMPLATE_ID, records: {} }, output: FAKE_OUTPUT }),
+    renderSnapshot: async () => FAKE_OUTPUT,
     html: (v) => (typeof v === 'string' ? v : v.html),
 };
 const makePdf = async (_html, { paper }) => ({ pdf: FAKE_PDF, widthMm: 470, heightMm: 300, paper });
 
 const auth = (t) => ({ authorization: `Bearer ${t}` });
+// Agent luôn khai tenant: một máy in chỉ phục vụ một thầy.
+const agentHdr = (tenant = tenantA) => ({ 'x-agent-token': AGENT_TOKEN, 'x-agent-tenant': tenant });
 
 async function cleanup() {
     const users = await db.collections.users.find({ email: /@print\.local$/ }).toArray();
@@ -79,9 +84,18 @@ before(async () => {
     tokenB = b.token;
 
     await db.collections.templates.insertOne({ _id: TEMPLATE_ID, tenantId: tenantA, name: 'Sớ test', lang: 'qn', kind: 'modern' });
-    const hh = await db.collections.households.insertOne({ tenantId: tenantA, name: 'Hộ in test', active: true, createdAt: new Date() });
+    // Ẩn dụ hộ: API đọc tín chủ từ render store (legacyId -> khachhangs/tinchus), không dùng
+    // collection domain `persons` nữa.
+    const legacyId = new ObjectId();
+    await db.db.collection('khachhangs').insertOne({ _id: legacyId, active: true, giaQuyen: [], cacDiaChiCung: [], cacThongtinCung: [], hoCung: 'Nguyễn' });
+    await db.db.collection('tinchus').insertOne({
+        _id: new ObjectId(), hoGiaDinh: legacyId, printable: true, active: true, hoh: true,
+        properName: { surname: 'Nguyễn', midname: 'Văn', lastname: 'A' }, nameRaw: 'Nguyễn Văn A',
+    });
+    const hh = await db.collections.households.insertOne({
+        tenantId: tenantA, name: 'Hộ in test', active: true, legacyId, personCount: 1, createdAt: new Date(),
+    });
     householdId = String(hh.insertedId);
-    await db.collections.persons.insertOne({ tenantId: tenantA, householdId: hh.insertedId, nameRaw: 'Nguyễn Văn A', active: true });
 
     outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'vls-spool-'));
 });
@@ -105,10 +119,16 @@ test('print agent: claim -> PDF -> dry-run -> result', async () => {
     // Hàng đợi có job nhưng agent dùng sai token -> 401, job vẫn queued.
     const bad = await app.inject({ method: 'POST', url: '/v1/print/agent/claim', headers: { 'x-agent-token': 'sai' } });
     assert.equal(bad.statusCode, 401);
+    // Token đúng nhưng không khai tenant -> 400 (không được nhặt job của thầy khác).
+    const noTenant = await app.inject({ method: 'POST', url: '/v1/print/agent/claim', headers: { 'x-agent-token': AGENT_TOKEN } });
+    assert.equal(noTenant.statusCode, 400);
+    // Tenant khác -> 204 (không thấy job của tenant A, kể cả job rác còn sót trong DB).
+    const otherTenant = await app.inject({ method: 'POST', url: '/v1/print/agent/claim', headers: agentHdr('t_khong_ton_tai') });
+    assert.equal(otherTenant.statusCode, 204);
     const stillQueued = await app.inject({ method: 'GET', url: `/v1/print/jobs/${jobId}`, headers: auth(tokenA) });
     assert.equal(stillQueued.json().status, 'queued');
 
-    const done = await processOne({ api: baseUrl, token: AGENT_TOKEN, out: outDir, dryRun: true, printer: '' });
+    const done = await processOne({ api: baseUrl, token: AGENT_TOKEN, tenant: tenantA, out: outDir, dryRun: true, printer: '' });
     assert.ok(done, 'phải xử lý được job');
     assert.equal(done.id, jobId);
     assert.equal(done.dryRun, true);
@@ -123,11 +143,14 @@ test('print agent: claim -> PDF -> dry-run -> result', async () => {
     assert.equal(meta.bytes, FAKE_PDF.length);
 
     const after = await app.inject({ method: 'GET', url: `/v1/print/jobs/${jobId}`, headers: auth(tokenA) });
-    assert.equal(after.json().status, 'printed');
+    // dry-run = giả lập, KHÔNG phải đã in giấy thật.
+    assert.equal(after.json().status, 'simulated');
+    assert.equal(after.json().dryRun, true);
     assert.equal(after.json().error, null);
+    assert.match(after.json().contentSha256 || '', /^[0-9a-f]{64}$/);
 
     // Hàng đợi rỗng -> null (không vòng lặp vô hạn).
-    const empty = await processOne({ api: baseUrl, token: AGENT_TOKEN, out: outDir, dryRun: true, printer: '' });
+    const empty = await processOne({ api: baseUrl, token: AGENT_TOKEN, tenant: tenantA, out: outDir, dryRun: true, printer: '' });
     assert.equal(empty, null);
 });
 
@@ -141,12 +164,12 @@ test('print agent: tenant khác không thấy job, agent báo lỗi thì job fai
     const other = await app.inject({ method: 'GET', url: `/v1/print/jobs/${jobId}`, headers: auth(tokenB) });
     assert.equal(other.statusCode, 404);
 
-    const claim = await app.inject({ method: 'POST', url: '/v1/print/agent/claim', headers: { 'x-agent-token': AGENT_TOKEN } });
+    const claim = await app.inject({ method: 'POST', url: '/v1/print/agent/claim', headers: agentHdr() });
     assert.equal(claim.statusCode, 200);
     assert.equal(claim.json().id, jobId);
 
     const failed = await app.inject({
-        method: 'POST', url: `/v1/print/jobs/${jobId}/result`, headers: { 'x-agent-token': AGENT_TOKEN },
+        method: 'POST', url: `/v1/print/jobs/${jobId}/result`, headers: agentHdr(),
         payload: { ok: false, error: 'máy in không phản hồi' },
     });
     assert.equal(failed.statusCode, 200);

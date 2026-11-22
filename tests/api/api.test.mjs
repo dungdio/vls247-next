@@ -26,6 +26,7 @@ let app;
 let token;
 let tenantId;
 let householdId;
+let personId;
 
 const auth = () => ({ authorization: `Bearer ${token}` });
 
@@ -42,6 +43,19 @@ const FIXTURE_IDS = [FIXTURE.setId, FIXTURE.ruleId, FIXTURE.otherSetId];
 async function cleanupTestTenants() {
     const users = await db.collections.users.find({ email: /@test\.local$/ }).toArray();
     const ids = [...new Set(users.map(u => u.tenantId))];
+    // Dọn dữ liệu render store do test tạo: xác định qua `legacyId` của hộ test TRƯỚC khi
+    // xoá households, rồi xoá đúng các doc legacy đó (không đụng dữ liệu migrate).
+    const hhs = ids.length
+        ? await db.collections.households.find({ tenantId: { $in: ids } }, { projection: { legacyId: 1 } }).toArray()
+        : [];
+    const legacyIds = hhs.map(h => h.legacyId).filter(Boolean).map(h => (h instanceof ObjectId ? h : new ObjectId(String(h))));
+    if (legacyIds.length) {
+        await db.db.collection('khachhangs').deleteMany({ _id: { $in: legacyIds } });
+        await db.db.collection('tinchus').deleteMany({ hoGiaDinh: { $in: legacyIds } });
+        await db.db.collection('diachicungs').deleteMany({ hoGiaDinh: { $in: legacyIds } });
+        await db.db.collection('thongtincungs').deleteMany({ hoGiaDinh: { $in: legacyIds } });
+        await db.db.collection('soOverrides').deleteMany({ householdId: { $in: hhs.map(h => String(h._id)) } });
+    }
     for (const c of Object.values(db.collections)) {
         if (ids.length) await c.deleteMany({ tenantId: { $in: ids } });
     }
@@ -213,21 +227,194 @@ test('list hộ có phân trang + lọc q', async () => {
     assert.equal(none.json().total, 0);
 });
 
-test('thêm tín chủ -> 201 và personCount tăng', async () => {
+test('thêm tín chủ -> 201, ghi vào render store, personCount đúng', async () => {
     const res = await app.inject({
         method: 'POST', url: `/v1/households/${householdId}/persons`, headers: auth(),
-        payload: { nameRaw: 'Trần Văn B', isHead: true, role: 'chủ hộ' },
+        payload: { properName: { surname: 'Trần', midname: 'Văn', lastname: 'B' }, isHead: true, vaiTro: 'chủ hộ' },
     });
-    assert.equal(res.statusCode, 201);
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(res.json().properName.lastname, 'B');
     assert.equal(res.json().nameRaw, 'Trần Văn B');
     assert.equal(res.json().isHead, true);
-    assert.equal(res.json().householdId, householdId);
+    assert.equal(res.json().rev, 0);
+    personId = res.json().id;
+
+    // Đã ghi vào render store (tinchus) chứ không phải collection domain `persons`.
+    const hhDoc = await db.collections.households.findOne({ _id: new ObjectId(householdId) });
+    assert.ok(hhDoc.legacyId, 'hộ phải có legacyId');
+    const legacy = await db.db.collection('tinchus').findOne({ _id: new ObjectId(personId) });
+    assert.equal(legacy.hoGiaDinh.toHexString(), hhDoc.legacyId.toHexString());
+    const kh = await db.db.collection('khachhangs').findOne({ _id: hhDoc.legacyId });
+    assert.equal(kh.giaQuyen.map(String).includes(personId), true, 'giaQuyen phải có tín chủ mới');
 
     const list = await app.inject({ method: 'GET', url: `/v1/households/${householdId}/persons`, headers: auth() });
     assert.equal(list.json().total, 1);
 
     const hh = await app.inject({ method: 'GET', url: `/v1/households/${householdId}`, headers: auth() });
     assert.equal(hh.json().personCount, 1);
+});
+
+test('sửa tín chủ: rev tăng, rev cũ -> 409 kèm bản hiện tại', async () => {
+    const ok = await app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(),
+        payload: { rev: 0, properName: { surname: 'Trần', midname: 'Văn', lastname: 'C' } },
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.json().properName.lastname, 'C');
+    assert.equal(ok.json().nameRaw, 'Trần Văn C', 'nameRaw tự ghép lại từ properName');
+    assert.equal(ok.json().rev, 1);
+
+    // Ghi lại bằng rev cũ: phải 409 và KHÔNG ghi đè.
+    const conflict = await app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(),
+        payload: { rev: 0, properName: { surname: 'Trần', midname: 'Văn', lastname: 'D' } },
+    });
+    assert.equal(conflict.statusCode, 409);
+    assert.equal(conflict.json().error.code, 'CONFLICT');
+    assert.equal(conflict.json().current.properName.lastname, 'C');
+
+    // Unicode Hán/Nôm round-trip qua DB và API.
+    const uni = await app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(),
+        payload: { rev: 1, properName: { surname: '陳', midname: '文', lastname: '𠀾' } },
+    });
+    assert.equal(uni.statusCode, 200, uni.body);
+    assert.equal(uni.json().properName.lastname, '𠀾');
+    const readBack = await app.inject({ method: 'GET', url: `/v1/households/${householdId}/persons`, headers: auth() });
+    assert.equal(readBack.json().items[0].properName.surname, '陳');
+});
+
+test('tín chủ: id sai, cross-tenant, thiếu rev, thiếu tên', async () => {
+    const badId = await app.inject({ method: 'PATCH', url: '/v1/persons/khong-phai-id', headers: auth(), payload: { rev: 0 } });
+    assert.equal(badId.statusCode, 404);
+
+    const noRev = await app.inject({ method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(), payload: { vaiTro: 'x' } });
+    assert.equal(noRev.statusCode, 400);
+
+    const noName = await app.inject({ method: 'POST', url: `/v1/households/${householdId}/persons`, headers: auth(), payload: { vaiTro: 'x' } });
+    assert.equal(noName.statusCode, 400);
+    assert.equal(noName.json().error.code, 'VALIDATION');
+
+    // Tenant khác không sửa được tín chủ của A (404, không lộ tồn tại).
+    const other = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: 'xam@test.local', password: 'matkhau123' } });
+    const otherToken = other.json().token;
+    const cross = await app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`,
+        headers: { authorization: `Bearer ${otherToken}` },
+        payload: { rev: 1, vaiTro: 'hack' },
+    });
+    assert.equal(cross.statusCode, 404);
+});
+
+test('địa chỉ: tạo, sửa (rev), xoá mềm, lọc dòng trống', async () => {
+    const created = await app.inject({
+        method: 'POST', url: `/v1/households/${householdId}/addresses`, headers: auth(),
+        payload: { rows: [{ dvhc: 'Gia số', diaChi: '84' }, { dvhc: 'Tổ', diaChi: '  ' }], yNghe: 'Y Vu' },
+    });
+    assert.equal(created.statusCode, 201, created.body);
+    assert.equal(created.json().rows.length, 1, 'dòng trống bị lọc');
+    assert.equal(created.json().rows[0].dvhc, 'Gia số');
+    const addressId = created.json().id;
+
+    const patched = await app.inject({
+        method: 'PATCH', url: `/v1/addresses/${addressId}`, headers: auth(),
+        payload: { rev: 0, rows: [{ dvhc: 'Gia số', diaChi: '84' }, { dvhc: 'Tổ', diaChi: '12' }] },
+    });
+    assert.equal(patched.statusCode, 200, patched.body);
+    assert.equal(patched.json().rows.length, 2);
+    assert.equal(patched.json().rev, 1);
+
+    const conflict = await app.inject({
+        method: 'PATCH', url: `/v1/addresses/${addressId}`, headers: auth(), payload: { rev: 0, yNghe: 'khác' },
+    });
+    assert.equal(conflict.statusCode, 409);
+
+    const empty = await app.inject({
+        method: 'POST', url: `/v1/households/${householdId}/addresses`, headers: auth(), payload: { rows: [{ dvhc: 'x', diaChi: '' }] },
+    });
+    assert.equal(empty.statusCode, 400);
+
+    const del = await app.inject({ method: 'DELETE', url: `/v1/addresses/${addressId}?rev=1`, headers: auth() });
+    assert.equal(del.statusCode, 200);
+    const list = await app.inject({ method: 'GET', url: `/v1/households/${householdId}/addresses`, headers: auth() });
+    assert.equal(list.json().total, 0, 'xoá mềm nên không còn trong danh sách hiển thị');
+    const soft = await db.db.collection('diachicungs').findOne({ _id: new ObjectId(addressId) });
+    assert.equal(soft.active, false, 'doc vẫn còn nhưng active=false');
+});
+
+test('cung: put tạo mới rồi cập nhật, ngày sai -> 400, rev lệch -> 409', async () => {
+    const put = await app.inject({
+        method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(),
+        payload: { ngayCung: '2026-12-02', gioCung: 'thìn' },
+    });
+    assert.equal(put.statusCode, 200, put.body);
+    assert.equal(put.json().ngayCung, '2026-12-02');
+    assert.equal(put.json().gioCung, 'thìn');
+    assert.equal(put.json().rev, 0);
+
+    const upd = await app.inject({
+        method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(),
+        payload: { rev: 0, gioCung: 'tỵ' },
+    });
+    assert.equal(upd.statusCode, 200, upd.body);
+    assert.equal(upd.json().gioCung, 'tỵ');
+    assert.equal(upd.json().rev, 1);
+
+    const badDate = await app.inject({
+        method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(),
+        payload: { ngayCung: '02/12/2026' },
+    });
+    assert.equal(badDate.statusCode, 400);
+
+    const conflict = await app.inject({
+        method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(), payload: { rev: 0, gioCung: 'mão' },
+    });
+    assert.equal(conflict.statusCode, 409);
+});
+
+test('override chữ trên MỘT bản sớ: put/get/delete + cách ly tenant', async () => {
+    await db.collections.templates.replaceOne({ _id: 999005 }, {
+        _id: 999005, tenantId, name: 'Mẫu override', lang: 'qn', kind: 'modern',
+    }, { upsert: true });
+    const url = `/v1/households/${householdId}/overrides/999005`;
+    const cells = { 12: { content: { update: { after: { qn: 'Chữ mới' } } } } };
+
+    const empty = await app.inject({ method: 'GET', url, headers: auth() });
+    assert.equal(empty.statusCode, 200);
+    assert.deepEqual(empty.json().cells, {});
+
+    const put = await app.inject({ method: 'PUT', url, headers: auth(), payload: { cells } });
+    assert.equal(put.statusCode, 200, put.body);
+    assert.equal(put.json().rev, 0);
+    assert.equal(put.json().cells['12'].content.update.after.qn, 'Chữ mới');
+
+    const got = await app.inject({ method: 'GET', url, headers: auth() });
+    assert.deepEqual(got.json().cells, cells);
+
+    const conflict = await app.inject({ method: 'PUT', url, headers: auth(), payload: { cells: { 1: {} }, rev: 5 } });
+    assert.equal(conflict.statusCode, 409);
+
+    // Template của tenant khác -> 404 (không cho ghi override lên mẫu không thuộc mình).
+    await db.collections.templates.replaceOne({ _id: 999006 }, {
+        _id: 999006, tenantId: 't_other', name: 'Mẫu tenant khác',
+    }, { upsert: true });
+    const notMine = await app.inject({
+        method: 'PUT', url: `/v1/households/${householdId}/overrides/999006`, headers: auth(), payload: { cells: {} },
+    });
+    assert.equal(notMine.statusCode, 404);
+
+    const del = await app.inject({ method: 'DELETE', url, headers: auth() });
+    assert.equal(del.statusCode, 200);
+    const afterDel = await app.inject({ method: 'GET', url, headers: auth() });
+    assert.deepEqual(afterDel.json().cells, {});
+});
+
+test('từ điển: chỉ đọc, kind hợp lệ, kind lạ -> 400', async () => {
+    const ok = await app.inject({ method: 'GET', url: '/v1/dict/NgachSo?', headers: auth() });
+    assert.equal(ok.statusCode, 200);
+    assert.equal(Array.isArray(ok.json().items), true);
+    const bad = await app.inject({ method: 'GET', url: '/v1/dict/KhongCo', headers: auth() });
+    assert.equal(bad.statusCode, 400);
 });
 
 test('xoá hộ là xoá mềm (active=false), dữ liệu còn', async () => {
@@ -259,7 +446,10 @@ test('templates: list + get + id sai', async () => {
     }, { upsert: true });
     const list = await app.inject({ method: 'GET', url: '/v1/templates', headers: auth() });
     assert.equal(list.statusCode, 200);
-    assert.equal(list.json().total, 1);
+    // Các test khác trong file cũng tạo fixture template cho cùng tenant -> chỉ khẳng định
+    // mẫu của test này có mặt, không khẳng định tổng tuyệt đối.
+    assert.equal(list.json().items.some(t => t.id === '999001'), true);
+    assert.ok(list.json().total >= 1);
 
     const one = await app.inject({ method: 'GET', url: '/v1/templates/999001', headers: auth() });
     assert.equal(one.statusCode, 200);

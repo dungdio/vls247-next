@@ -11,11 +11,21 @@
 import renderLongso, { formatCellsCRT } from '../../vendor/server/utils/renderls';
 import { setLoaders, modelsLoaders } from '../../vendor/server/data/loaders';
 import { createRecorder } from './record';
+import { encode, decode } from './codec';
 
+// v1 + field `cells` tuỳ chọn: snapshot cũ (không có `cells`) vẫn render y như trước.
 export const SNAPSHOT_VERSION = 1;
 
-const renderOptions = ({ lang = 'songngu', isPreview = false } = {}) => ({
-    cellsConfigRT: formatCellsCRT({}, lang),
+/**
+ * `cells` = override nội dung/style từng ô của MỘT bản sớ (khoá theo cellId, đúng định dạng
+ * `cellsConfigRuntime` của engine: `{ [cellId]: { content: { above, update: { after: {qn, nom} }, below, del }, style, anchor } }`).
+ *
+ * Phải clone mỗi lần render: `validateAndTuningStaticCells` sửa/xoá thẳng trên object này.
+ */
+const cellsRT = (cells, lang) => formatCellsCRT(structuredClone(decode(cells) || {}), lang);
+
+const renderOptions = ({ lang = 'songngu', isPreview = false, cells = null } = {}) => ({
+    cellsConfigRT: cellsRT(cells, lang),
     groupPrintingConfig: {},
     isPreview,
 });
@@ -43,6 +53,7 @@ export const buildSnapshot = async ({
     familyId,
     lang = 'songngu',
     isPreview = false,
+    cells = null,
 } = {}) => {
     if (longsoId === undefined || longsoId === null) throw new Error('buildSnapshot: thiếu longsoId');
     if (familyId === undefined || familyId === null) throw new Error('buildSnapshot: thiếu familyId');
@@ -51,7 +62,7 @@ export const buildSnapshot = async ({
     const restore = setLoaders(loaders);
     let output;
     try {
-        const opts = renderOptions({ lang, isPreview });
+        const opts = renderOptions({ lang, isPreview, cells });
         output = await renderLongso(longsoId, familyId, opts.cellsConfigRT, opts.groupPrintingConfig, opts.isPreview);
     } finally {
         restore();
@@ -63,6 +74,7 @@ export const buildSnapshot = async ({
             longsoId: String(longsoId),
             familyId: String(familyId),
             lang,
+            cells: encode(cells || {}),
             records,
         },
         output: pickOutput(output),

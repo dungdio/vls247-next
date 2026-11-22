@@ -659,8 +659,10 @@ class VlsTplTemplate {
                         if (update) {
                             Logger.debug('Cập nhật nội dung cell', cell);
                             if (this.wsLang === 'songngu') {
-                                cell.qn.word = update.after.qn;
-                                cell.nom.word = update.after.nom;
+                                // Người dùng có thể chỉ sửa 1 trong 2 mặt chữ (qn/nom); mặt còn lại
+                                // phải giữ nguyên bản gốc, không được gán undefined.
+                                if (update.after.qn !== undefined) cell.qn.word = update.after.qn;
+                                if (update.after.nom !== undefined) cell.nom.word = update.after.nom;
                             } else {
                                 cell[this.wsLang].word = update.after;
                             }

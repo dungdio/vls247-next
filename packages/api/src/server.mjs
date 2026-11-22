@@ -1,41 +1,61 @@
 /**
- * Entry chạy API: node packages/api/src/server.mjs
+ * Bootstrap API: node packages/api/src/server.mjs
  *
  * Env: VLS_MONGO_URI (mặc định mongodb://127.0.0.1:7102/vls2), VLS_PORT (3100),
  *      VLS_JWT_SECRET (bắt buộc khi production), VLS_FONTS_DIR (cho engine),
- *      VLS_ADMIN_EMAIL/VLS_ADMIN_PASSWORD (seed owner lần đầu).
+ *      VLS_AGENT_TOKEN (cho print agent), VLS_ADMIN_EMAIL/VLS_ADMIN_PASSWORD (seed owner).
+ *
+ * startServer() được export để test (tests/web) dùng đúng một đường khởi động với production,
+ * tránh test dựng lại bootstrap và lệch hành vi.
  */
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join, normalize, extname } from 'node:path';
 import { connect } from './db.mjs';
 import { buildApp } from './app.mjs';
 import { hashPassword } from './password.mjs';
 import { renderPdf, closePdfRenderer } from './pdf.mjs';
 
 const require = createRequire(import.meta.url);
-const engineBundle = require('../../engine/dist/engine.cjs');
-
-const URI = process.env.VLS_MONGO_URI || 'mongodb://127.0.0.1:7102/vls2';
-const PORT = Number(process.env.VLS_PORT || 3100);
+const WEB_DIR = fileURLToPath(new URL('../../web/', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const DEV_SECRET = 'dev-only-secret-change-me';
 
-async function main() {
-    const db = await connect(URI);
-    console.log(`db: ${URI}`);
+const sendWeb = async (reply, name) => {
+    const file = normalize(join(WEB_DIR, name));
+    if (!file.startsWith(normalize(WEB_DIR))) return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy' } });
+    try {
+        const buf = await readFile(file);
+        return reply.type(TYPES[extname(file)] || 'application/octet-stream').send(buf);
+    } catch {
+        return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy' } });
+    }
+};
+
+/**
+ * Khởi động API + engine + editor tĩnh.
+ * @returns {Promise<{app: import('fastify').FastifyInstance, url: string, db: any, close: () => Promise<void>}>}
+ */
+export async function startServer({ port = 3100, host = '127.0.0.1', uri = process.env.VLS_MONGO_URI || 'mongodb://127.0.0.1:7102/vls2', fontsDir = process.env.VLS_FONTS_DIR, jwtSecret = process.env.VLS_JWT_SECRET || DEV_SECRET, agentToken = process.env.VLS_AGENT_TOKEN || '', quiet = false } = {}) {
+    const log = quiet ? () => {} : (...a) => console.log(...a);
+    const engineBundle = require('../../engine/dist/engine.cjs');
+    const db = await connect(uri);
+    log(`db: ${uri}`);
 
     let engine = null;
     let access = null;
     try {
-        access = await engineBundle.createModelsAccess({ uri: URI });
+        access = await engineBundle.createModelsAccess({ uri });
         await engineBundle.init({ access });
         engine = engineBundle;
-        console.log('engine: ready');
+        log('engine: ready');
     } catch (err) {
         console.error(`engine: KHÔNG sẵn sàng (render sẽ trả 503) — ${err.message}`);
         if (access) await access.close();
         access = null;
     }
 
-    const jwtSecret = process.env.VLS_JWT_SECRET || DEV_SECRET;
     if (jwtSecret === DEV_SECRET) console.warn('cảnh báo: dùng JWT secret mặc định của dev');
 
     if (process.env.VLS_ADMIN_EMAIL && process.env.VLS_ADMIN_PASSWORD) {
@@ -49,30 +69,42 @@ async function main() {
                 role: 'owner',
                 createdAt: new Date(),
             });
-            console.log(`seed: tạo owner ${email}`);
+            log(`seed: tạo owner ${email}`);
         }
     }
 
-    const fontsDir = process.env.VLS_FONTS_DIR;
     if (!fontsDir) console.warn('cảnh báo: thiếu VLS_FONTS_DIR -> /v1/render/pdf trả 503 PDF_UNAVAILABLE');
     const makePdf = fontsDir ? (html, opts) => renderPdf(html, { ...opts, fontsDir }) : null;
 
-    const app = buildApp({ db, engine, jwtSecret, makePdf });
-    await app.listen({ port: PORT, host: '127.0.0.1' });
-    console.log(`api: http://127.0.0.1:${PORT}`);
+    const app = buildApp({ db, engine, jwtSecret, makePdf, agentToken });
 
-    const shutdown = async () => {
+    // Editor tĩnh (packages/web) — 3 file, không thêm dependency.
+    app.get('/', (req, reply) => sendWeb(reply, 'index.html'));
+    app.get('/app.js', (req, reply) => sendWeb(reply, 'app.js'));
+    app.get('/app.css', (req, reply) => sendWeb(reply, 'app.css'));
+
+    await app.listen({ port, host });
+    const actual = app.server.address();
+    const url = `http://${host}:${typeof actual === 'object' && actual ? actual.port : port}`;
+    log(`api: ${url}`);
+
+    const close = async () => {
         await app.close();
         await closePdfRenderer();
         if (access) await access.close();
         await db.close();
-        process.exit(0);
     };
-    process.on('SIGINT', shutdown);
-    process.on('SIGTERM', shutdown);
+    return { app, url, db, close };
 }
 
-main().catch(err => {
-    console.error('API FAILED:', err && (err.stack || err));
-    process.exit(1);
-});
+const isDirect = process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('api/src/server.mjs');
+if (isDirect) {
+    startServer({ port: Number(process.env.VLS_PORT || 3100) }).then(({ close }) => {
+        const shutdown = async () => { await close(); process.exit(0); };
+        process.on('SIGINT', shutdown);
+        process.on('SIGTERM', shutdown);
+    }).catch(err => {
+        console.error('API FAILED:', err && (err.stack || err));
+        process.exit(1);
+    });
+}

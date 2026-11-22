@@ -13,7 +13,8 @@ import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 
 import { hashPassword, verifyPassword, passwordPolicy } from './password.mjs';
-import { userDto, householdDto, personDto, templateDto, templateSetDto, templateRuleDto, printJobDto } from './dto.mjs';
+import { userDto, householdDto, templateDto, templateSetDto, templateRuleDto, printJobDto } from './dto.mjs';
+import { createLegacyRepo } from './legacy.mjs';
 
 const { ObjectId } = mongoose.mongo;
 
@@ -33,7 +34,10 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
 
     const app = Fastify({ logger });
-    const { users, households, persons, templates, templateRules, templateSets, templatePayloads, printJobs } = db.collections;
+    const { users, households, templates, templateRules, templateSets, templatePayloads, printJobs } = db.collections;
+    // Dữ liệu nguồn (tín chủ/địa chỉ/cung) nằm trong render store — engine đọc chính các
+    // collection này, nên ghi ở đây thì preview/PDF thấy ngay (không có bản sao thứ hai).
+    const repo = createLegacyRepo(db.db);
 
     app.register(cors, { origin: true });
     app.register(jwt, { secret: jwtSecret });
@@ -135,6 +139,11 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
             updatedAt: now,
         };
         await households.insertOne(doc);
+        // Hộ phải có doc khách hàng trong render store, nếu không engine không có `giaQuyen`
+        // để dựng sớ (đã đo: destructure null -> render lỗi).
+        const legacyId = await repo.ensureLegacyHousehold(doc);
+        await households.updateOne({ _id: doc._id }, { $set: { legacyId } });
+        doc.legacyId = legacyId;
         return reply.code(201).send(householdDto(doc));
     });
 
@@ -159,6 +168,14 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
             { returnOriginal: false },
         );
         if (!r.value) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
+        // Tên hộ (§ hoCung) và địa chỉ hiển thị nằm trong doc khách hàng của render store;
+        // không đồng bộ thì sớ vẫn in tên cũ dù người dùng đã sửa hộ.
+        if ((set.name !== undefined || set.address !== undefined) && r.value.legacyId) {
+            const legacySet = {};
+            if (set.name !== undefined) legacySet.hoCung = set.name;
+            if (set.address !== undefined) legacySet.address = set.address;
+            await repo.patchLegacyHousehold(r.value.legacyId, legacySet);
+        }
         return householdDto(r.value);
     });
 
@@ -175,58 +192,334 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return householdDto(r.value);
     });
 
-    // ---------------- persons ----------------
-    app.get('/v1/households/:id/persons', { preHandler: authenticate }, async (req, reply) => {
-        const _id = asOid(req.params.id);
-        if (!_id) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const hh = await households.findOne({ _id, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
-        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        const items = await persons
-            .find({ householdId: _id, tenantId: req.user.tenantId })
-            .sort({ isHead: -1, nameRaw: 1 })
-            .toArray();
-        return { items: items.map(personDto), total: items.length };
-    });
+    // ---------------- dùng chung cho route con của hộ ----------------
+    // Hộ phải được xác định TRƯỚC mọi thao tác; tenant lấy từ token, không bao giờ từ client.
+    const loadHousehold = async (req, reply, id) => {
+        const _id = asOid(id);
+        if (!_id) { fail(reply, 400, 'BAD_ID', 'id không hợp lệ'); return null; }
+        const hh = await households.findOne({ _id, tenantId: req.user.tenantId });
+        if (!hh) { fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ'); return null; }
+        return hh;
+    };
 
-    const personBody = {
+    // Kết quả repo -> HTTP. 409 trả kèm `current` để editor hiện bản mới nhất thay vì ghi đè.
+    const sendRepo = (reply, r, ok) => {
+        if (r.status >= 400) {
+            const body = { error: { code: r.code, message: r.message } };
+            if (r.current !== undefined) body.current = r.current;
+            return reply.code(r.status).send(body);
+        }
+        return reply.code(r.status === 201 ? 201 : 200).send(ok(r));
+    };
+
+    // ---------------- persons (tín chủ — ghi vào render store) ----------------
+    const refId = { type: ['string', 'null'], maxLength: 40 };
+    const dobSchema = {
         type: 'object',
-        required: ['nameRaw'],
         additionalProperties: false,
         properties: {
-            nameRaw: { type: 'string', minLength: 1, maxLength: 200 },
-            role: { type: 'string', maxLength: 100 },
-            isHead: { type: 'boolean' },
-            printable: { type: 'boolean' },
-            name: {
+            day: { type: 'string', maxLength: 2 },
+            month: { type: 'string', maxLength: 2 },
+            year: { type: 'string', maxLength: 4 },
+        },
+    };
+    const personBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            properName: {
                 type: 'object',
                 additionalProperties: false,
-                properties: { qn: { type: 'string', maxLength: 200 }, nom: { type: 'string', maxLength: 200 } },
+                properties: {
+                    surname: { type: 'string', maxLength: 60 },
+                    midname: { type: 'string', maxLength: 120 },
+                    lastname: { type: 'string', maxLength: 60 },
+                },
             },
+            nameRaw: { type: 'string', maxLength: 200 },
+            dob: dobSchema,
+            vaiTro: { type: 'string', maxLength: 40 },
+            tuoiChuoc: { type: 'integer', minimum: 0, maximum: 200 },
+            printable: { type: 'boolean' },
+            isHead: { type: 'boolean' },
+            gioiTinhId: refId,
+            xungHoId: refId,
+            phapDanhId: refId,
+            ngachSoRiengId: refId,
         },
     };
 
+    app.get('/v1/households/:id/persons', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const items = await repo.listPersons(hh);
+        return { items, total: items.length };
+    });
+
     app.post('/v1/households/:id/persons', { preHandler: authenticate, schema: { body: personBody } }, async (req, reply) => {
-        const _id = asOid(req.params.id);
-        if (!_id) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const hh = await households.findOne({ _id, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
-        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        const now = new Date();
-        const doc = {
-            _id: new ObjectId(),
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const pn = req.body.properName || {};
+        if (!String(pn.lastname || '').trim() && !String(req.body.nameRaw || '').trim()) {
+            return fail(reply, 400, 'VALIDATION', 'Cần tên (properName.lastname hoặc nameRaw)');
+        }
+        const person = await repo.createPerson(hh, req.body);
+        // Đếm lại từ render store: personCount là số tín chủ engine thực sự đưa vào sớ
+        // (printable+active), nên phải lấy cùng nguồn, không tự $inc.
+        const personCount = await repo.countPersons(hh);
+        await households.updateOne({ _id: hh._id }, { $set: { personCount, updatedAt: new Date() } });
+        return reply.code(201).send(person);
+    });
+
+    app.patch('/v1/persons/:id', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                ...personBody,
+                required: ['rev'],
+                properties: { ...personBody.properties, rev: { type: 'integer', minimum: 0 } },
+            },
+        },
+    }, async (req, reply) => {
+        const hid = await repo.ownerOfPerson(req.params.id);
+        if (!hid) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy tín chủ');
+        // Quyền: hộ sở hữu tín chủ phải thuộc tenant trong token (không tin id client gửi).
+        const hh = await households.findOne({ legacyId: hid, tenantId: req.user.tenantId });
+        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy tín chủ');
+        const r = await repo.patchPerson(hh, req.params.id, req.body);
+        await households.updateOne({ _id: hh._id }, { $set: { updatedAt: new Date() } });
+        return sendRepo(reply, r, ({ person }) => person);
+    });
+
+    app.delete('/v1/persons/:id', {
+        preHandler: authenticate,
+        schema: {
+            querystring: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    rev: { type: 'integer', minimum: 0 },
+                    force: { type: 'boolean' },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hid = await repo.ownerOfPerson(req.params.id);
+        if (!hid) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy tín chủ');
+        const hh = await households.findOne({ legacyId: hid, tenantId: req.user.tenantId });
+        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy tín chủ');
+        const r = await repo.deletePerson(hh, req.params.id, req.query.rev || 0, req.query.force === true);
+        if (r.status === 200) {
+            const personCount = await repo.countPersons(hh);
+            await households.updateOne({ _id: hh._id }, { $set: { personCount, updatedAt: new Date() } });
+        }
+        return sendRepo(reply, r, (x) => x);
+    });
+
+    // ---------------- addresses (địa chỉ cúng) ----------------
+    const addressBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            rows: {
+                type: 'array',
+                maxItems: 5,
+                items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        dvhc: { type: 'string', maxLength: 60 },
+                        diaChi: { type: 'string', maxLength: 200 },
+                    },
+                },
+            },
+            yNghe: { type: 'string', maxLength: 100 },
+            printable: { type: 'boolean' },
+        },
+    };
+
+    app.get('/v1/households/:id/addresses', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const items = await repo.listAddresses(hh);
+        return { items, total: items.length };
+    });
+
+    app.post('/v1/households/:id/addresses', { preHandler: authenticate, schema: { body: addressBody } }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const hasRow = (req.body.rows || []).some((r) => String(r.diaChi || '').trim());
+        if (!hasRow) return fail(reply, 400, 'VALIDATION', 'Địa chỉ phải có ít nhất một dòng có giá trị');
+        const address = await repo.createAddress(hh, req.body);
+        return reply.code(201).send(address);
+    });
+
+    app.patch('/v1/addresses/:id', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                ...addressBody,
+                required: ['rev'],
+                properties: { ...addressBody.properties, rev: { type: 'integer', minimum: 0 } },
+            },
+        },
+    }, async (req, reply) => {
+        const hid = await repo.ownerOfAddress(req.params.id);
+        if (!hid) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy địa chỉ');
+        const hh = await households.findOne({ legacyId: hid, tenantId: req.user.tenantId });
+        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy địa chỉ');
+        const r = await repo.patchAddress(hh, req.params.id, req.body);
+        return sendRepo(reply, r, ({ address }) => address);
+    });
+
+    app.delete('/v1/addresses/:id', {
+        preHandler: authenticate,
+        schema: {
+            querystring: {
+                type: 'object',
+                additionalProperties: false,
+                properties: { rev: { type: 'integer', minimum: 0 }, force: { type: 'boolean' } },
+            },
+        },
+    }, async (req, reply) => {
+        const hid = await repo.ownerOfAddress(req.params.id);
+        if (!hid) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy địa chỉ');
+        const hh = await households.findOne({ legacyId: hid, tenantId: req.user.tenantId });
+        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy địa chỉ');
+        const r = await repo.deleteAddress(hh, req.params.id, req.query.rev || 0, req.query.force === true);
+        return sendRepo(reply, r, (x) => x);
+    });
+
+    // ---------------- ceremony (cung: ngày/giờ/nơi cúng) ----------------
+    app.get('/v1/households/:id/ceremony', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        return repo.getCeremony(hh);
+    });
+
+    app.put('/v1/households/:id/ceremony', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    ngayCung: { type: 'string', maxLength: 10 },
+                    gioCung: { type: 'string', maxLength: 40 },
+                    noiCungId: refId,
+                    tuanCungId: refId,
+                    ngachSoIds: { type: 'array', maxItems: 2, items: { type: ['string', 'null'], maxLength: 40 } },
+                    rev: { type: 'integer', minimum: 0 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.putCeremony(hh, req.body);
+        return sendRepo(reply, r, ({ ceremony }) => ceremony);
+    });
+
+    // ---------------- từ điển (chỉ đọc, cho select của editor) ----------------
+    const DICT_KINDS = new Set(['GioiTinh', 'XungHo', 'NgachSo', 'PhapDanhThayCung', 'NoiCung', 'TuanCung', 'YNghe', 'DonViHanhChinh', 'TenMa', 'KinhTriTung']);
+    app.get('/v1/dict/:kind', { preHandler: authenticate }, async (req, reply) => {
+        if (!DICT_KINDS.has(req.params.kind)) return fail(reply, 400, 'BAD_ID', 'Loại từ điển không hỗ trợ');
+        const items = await repo.listDict(req.params.kind);
+        return { kind: req.params.kind, items, total: items.length };
+    });
+
+    // ---------------- override: sửa chữ trên MỘT bản sớ ----------------
+    // Lưu theo (tenant, template, hộ). Ý nghĩa: chỉ bản sớ của hộ này đổi chữ; template dùng
+    // chung và dữ liệu nguồn không bị sửa. Engine áp override lúc render (cellsConfigRuntime).
+    const overrideQuery = (id) => {
+        const templateId = Number(id);
+        return Number.isInteger(templateId) ? templateId : null;
+    };
+
+    app.get('/v1/households/:id/overrides/:templateId', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const templateId = overrideQuery(req.params.templateId);
+        if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
+        return repo.getOverride({ tenantId: req.user.tenantId, templateId, householdId: hh._id });
+    });
+
+    app.put('/v1/households/:id/overrides/:templateId', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                required: ['cells'],
+                additionalProperties: false,
+                properties: {
+                    cells: { type: 'object' },
+                    rev: { type: 'integer', minimum: 0 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const templateId = overrideQuery(req.params.templateId);
+        if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
+        const tpl = await templates.findOne({ _id: templateId, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const r = await repo.putOverride({
             tenantId: req.user.tenantId,
-            householdId: _id,
-            nameRaw: req.body.nameRaw.trim(),
-            name: { qn: (req.body.name && req.body.name.qn) || req.body.nameRaw.trim(), nom: (req.body.name && req.body.name.nom) || '' },
-            role: req.body.role || '',
-            isHead: !!req.body.isHead,
-            printable: req.body.printable !== false,
-            active: true,
-            createdAt: now,
-            updatedAt: now,
-        };
-        await persons.insertOne(doc);
-        await households.updateOne({ _id }, { $inc: { personCount: 1 }, $set: { updatedAt: now } });
-        return reply.code(201).send(personDto(doc));
+            templateId,
+            householdId: hh._id,
+            cells: req.body.cells,
+            rev: req.body.rev || 0,
+        });
+        return sendRepo(reply, r, ({ override }) => override);
+    });
+
+    app.delete('/v1/households/:id/overrides/:templateId', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const templateId = overrideQuery(req.params.templateId);
+        if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
+        return repo.deleteOverride({ tenantId: req.user.tenantId, templateId, householdId: hh._id });
+    });
+
+    // Liệt kê ô chữ của bản sớ đã render (để sửa chữ trực tiếp trên sớ).
+    // `id` của mỗi ô chính là khoá mà PUT /overrides/:templateId dùng (`cells[id].content.update.after`).
+    app.get('/v1/households/:id/templates/:templateId/cells', { preHandler: authenticate }, async (req, reply) => {
+        if (!engine || !engine.inspectCells) return fail(reply, 503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const templateId = overrideQuery(req.params.templateId);
+        if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
+        const tpl = await templates.findOne({ _id: templateId, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        if (!hh.legacyId) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ này chưa có dữ liệu để dựng sớ');
+        if ((await repo.countPersons(hh)) === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để dựng sớ');
+
+        const lang = req.query.lang ? String(req.query.lang) : 'songngu';
+        const q = req.query.q ? String(req.query.q).toLowerCase().trim() : '';
+        const ov = await repo.getOverride({ tenantId: req.user.tenantId, templateId, householdId: hh._id });
+        let inspected;
+        try {
+            inspected = await engine.inspectCells({ longsoId: templateId, familyId: hh.legacyId, lang, cells: ov.cells });
+        } catch (err) {
+            req.log.error(err);
+            return fail(reply, 422, 'RENDER_FAILED', `Không dựng được sớ: ${err.message}`);
+        }
+        const worships = (inspected.worships || []).map((w) => {
+            const cells = (w.cells || []).filter(c => c.qn || c.nom);
+            const matched = q
+                ? cells.filter(c => (c.qn || '').toLowerCase().includes(q) || (c.nom || '').toLowerCase().includes(q))
+                : cells;
+            return {
+                name: w.name,
+                lang: w.lang,
+                kind: w.kind,
+                editable: !!w.editable,
+                total: cells.length,
+                cells: matched.slice(0, 300),
+            };
+        });
+        return { templateId, householdId: String(hh._id), lang, worships };
     });
 
     // ---------------- templates ----------------
@@ -332,21 +625,26 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(req.body.householdId);
         if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
-        const hh = await households.findOne({ _id: _hh, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        const hh = await households.findOne({ _id: _hh, tenantId: req.user.tenantId });
         if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
 
         // Engine bản cũ ném TypeError khi hộ chưa có tín chủ (đã đo: "Cannot set
         // properties of undefined (setting 'hoh')") -> chặn trước, trả lỗi có mã nghĩa.
-        const personCount = await persons.countDocuments({ householdId: _hh, tenantId: req.user.tenantId, active: { $ne: false } });
+        // Đếm trên render store (tinchus), không phải collection domain `persons`.
+        const personCount = await repo.countPersons(hh);
         if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
 
         try {
             // Luồng mới: repository đọc DB -> snapshot dữ liệu thuần -> render core trên plain data.
             // Engine không còn nhận Document/Query của mongoose trong luồng này.
+            // `cells` = override chữ của riêng hộ này (nếu có), áp lúc render.
+            const ov = await repo.getOverride({ tenantId: req.user.tenantId, templateId: req.body.templateId, householdId: _hh });
+            // familyId = id trong render store (khachhangs), KHÔNG phải _id domain của households.
             const { output } = await engine.buildSnapshot({
                 longsoId: req.body.templateId,
-                familyId: req.body.householdId,
+                familyId: hh.legacyId,
                 lang: req.body.lang || undefined,
+                cells: ov.cells,
             });
             const out = output;
             const first = out.worships[0];
@@ -377,12 +675,20 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!tpl) throw err(404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(householdId);
         if (!_hh) throw err(400, 'BAD_ID', 'householdId không hợp lệ');
-        const hh = await households.findOne({ _id: _hh, tenantId }, { projection: { _id: 1 } });
+        const hh = await households.findOne({ _id: _hh, tenantId });
         if (!hh) throw err(404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        const personCount = await persons.countDocuments({ householdId: _hh, tenantId, active: { $ne: false } });
+        const personCount = await repo.countPersons(hh);
         if (personCount === 0) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
 
-        const { output } = await engine.buildSnapshot({ longsoId: templateId, familyId: householdId, lang: lang || undefined });
+        const ov = await repo.getOverride({ tenantId, templateId, householdId: _hh });
+        // familyId = id trong render store (khachhangs), không phải _id domain.
+        if (!hh.legacyId) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có dữ liệu sớ để in');
+        const { output } = await engine.buildSnapshot({
+            longsoId: templateId,
+            familyId: hh.legacyId,
+            lang: lang || undefined,
+            cells: ov.cells,
+        });
         const parts = (output.worships || []).map(w => engine.html(w.lshtml)).filter(Boolean);
         if (!parts.length) throw err(422, 'RENDER_FAILED', 'Không có trang nào để in');
         const html = parts.join('<div style="page-break-before:always"></div>');
@@ -430,12 +736,17 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
 
     // ---------------- print jobs ----------------
     // Agent xác thực bằng token riêng (header x-agent-token), KHÔNG dùng JWT người dùng.
+    // Agent phải khai tenant của mình: một máy in chỉ phục vụ một thầy. Thiếu header này thì
+    // agent sẽ nhặt job của tenant khác (in nhầm sớ sang máy khác) — chặn ngay.
     const requireAgent = async (req, reply) => {
         const given = String(req.headers['x-agent-token'] || '');
         if (!agentToken || given.length !== agentToken.length) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
         const a = Buffer.from(given);
         const b = Buffer.from(agentToken);
         if (!crypto.timingSafeEqual(a, b)) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
+        const tenant = String(req.headers['x-agent-tenant'] || '');
+        if (!tenant) return fail(reply, 400, 'AGENT_TENANT_REQUIRED', 'Thiếu header x-agent-tenant');
+        req.agentTenant = tenant;
     };
 
     app.post('/v1/print/jobs', {
@@ -460,10 +771,29 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(req.body.householdId);
         if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
-        const hh = await households.findOne({ _id: _hh, tenantId }, { projection: { _id: 1 } });
+        const hh = await households.findOne({ _id: _hh, tenantId });
         if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        const personCount = await persons.countDocuments({ householdId: _hh, tenantId, active: { $ne: false } });
+        const personCount = await repo.countPersons(hh);
         if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+
+        // Đóng băng nội dung ngay lúc tạo job: dữ liệu nguồn/override đổi sau đó
+        // KHÔNG được làm thay đổi thứ đã xác nhận in. PDF lúc in sinh từ snapshot này.
+        if (!engine) return fail(reply, 503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+        const ov = await repo.getOverride({ tenantId, templateId: req.body.templateId, householdId: _hh });
+        let built;
+        try {
+            built = await engine.buildSnapshot({
+                longsoId: req.body.templateId,
+                familyId: hh.legacyId,
+                lang: req.body.lang || undefined,
+                cells: ov.cells,
+            });
+        } catch (e) {
+            req.log.error(e);
+            return fail(reply, 422, 'RENDER_FAILED', `Không render được: ${e.message}`);
+        }
+        const parts = (built.output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
+        const contentSha256 = crypto.createHash('sha256').update(parts.join('\u0000'), 'utf8').digest('hex');
 
         const doc = {
             tenantId,
@@ -473,6 +803,12 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
             paper: req.body.paper || 'A3s',
             printer: req.body.printer || '',
             status: 'queued',
+            // Snapshot đóng băng nội dung tại thời điểm tạo job. Lưu dạng JSON string vì codec
+            // sinh khoá bắt đầu bằng '$' ({$date}, {$special}) và MongoDB 3.4/driver 3.x từ chối
+            // field name như vậy (đỗ 500 trước đây).
+            snapshotJson: JSON.stringify(built.snapshot),
+            contentSha256,
+            pages: parts.length,
             createdAt: new Date(),
         };
         const { insertedId } = await printJobs.insertOne(doc);
@@ -499,10 +835,10 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return printJobDto(job);
     });
 
-    // Claim nguyên tử: chỉ 1 agent lấy được 1 job (findOneAndUpdate có sort theo thời gian).
+    // Claim nguyên tử trong phạm vi tenant của agent: chỉ 1 agent lấy được 1 job.
     app.post('/v1/print/agent/claim', { preHandler: requireAgent }, async (req, reply) => {
         const res = await printJobs.findOneAndUpdate(
-            { status: 'queued' },
+            { status: 'queued', tenantId: req.agentTenant },
             { $set: { status: 'claimed', claimedBy: String(req.headers['x-agent-id'] || 'agent'), claimedAt: new Date() } },
             { sort: { createdAt: 1 }, returnOriginal: false }
         );
@@ -514,22 +850,24 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/print/jobs/:id/pdf', { preHandler: requireAgent }, async (req, reply) => {
         const oid = asOid(req.params.id);
         if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const job = await printJobs.findOne({ _id: oid });
+        const job = await printJobs.findOne({ _id: oid, tenantId: req.agentTenant });
         if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
         try {
-            const { pdf, widthMm, heightMm, paper, pages } = await buildPdf({
-                tenantId: job.tenantId,
-                templateId: job.templateId,
-                householdId: String(job.householdId),
-                lang: job.lang || undefined,
-                paper: job.paper,
-            });
-            if (job.status === 'claimed') {
-                await printJobs.updateOne({ _id: oid }, { $set: { pages } });
-            }
+            // In từ snapshot đã đóng băng lúc tạo job — không đọc lại dữ liệu nguồn.
+            if (!job.snapshotJson && !job.snapshot) throw Object.assign(new Error('Job thiếu snapshot nội dung'), { status: 409, code: 'NO_SNAPSHOT' });
+            if (!engine) throw Object.assign(new Error('Engine chưa sẵn sàng'), { status: 503, code: 'ENGINE_UNAVAILABLE' });
+            if (!makePdf) throw Object.assign(new Error('PDF renderer chưa sẵn sàng'), { status: 503, code: 'PDF_UNAVAILABLE' });
+            const frozen = job.snapshotJson ? JSON.parse(job.snapshotJson) : job.snapshot;
+            const output = await engine.renderSnapshot(frozen);
+            const parts = (output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
+            if (!parts.length) throw Object.assign(new Error('Không có trang nào để in'), { status: 422, code: 'RENDER_FAILED' });
+            const html = parts.join('<div style="page-break-before:always"></div>');
+            const pdfOut = await makePdf(html, { paper: job.paper || 'A3s' });
+            await printJobs.updateOne({ _id: oid }, { $set: { pages: parts.length, pdfWidthMm: pdfOut.widthMm, pdfHeightMm: pdfOut.heightMm } });
             reply.header('content-type', 'application/pdf');
-            reply.header('x-vls-paper', `${paper} ${widthMm}x${heightMm}mm`);
-            return reply.send(pdf);
+            reply.header('x-vls-paper', `${pdfOut.paper} ${pdfOut.widthMm}x${pdfOut.heightMm}mm`);
+            reply.header('x-vls-content-sha256', job.contentSha256 || '');
+            return reply.send(pdfOut.pdf);
         } catch (e) {
             req.log.error(e);
             return fail(reply, e.status || 422, e.code || 'RENDER_FAILED', e.message);
@@ -555,14 +893,18 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         const oid = asOid(req.params.id);
         if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
         const ok = req.body.ok;
+        const dryRun = !!req.body.dryRun;
+        // dry-run chỉ chứng minh pipeline (claim -> PDF -> file), KHÔNG phải giấy đã in.
+        // "printed" chỉ dành cho lệnh in thật đã gửi tới máy in.
+        const status = !ok ? 'failed' : (dryRun ? 'simulated' : 'printed');
         const res = await printJobs.findOneAndUpdate(
-            { _id: oid },
+            { _id: oid, tenantId: req.agentTenant },
             {
                 $set: {
-                    status: ok ? 'printed' : 'failed',
+                    status,
                     pages: req.body.pages === undefined ? null : req.body.pages,
                     error: ok ? null : String(req.body.error || 'in thất bại'),
-                    dryRun: !!req.body.dryRun,
+                    dryRun,
                     finishedAt: new Date(),
                 },
             },
