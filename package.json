@@ -1,9 +1,9 @@
 {
   "name": "vls247",
-  "version": "0.4.0-p2.1",
+  "version": "0.5.0-p2.2",
   "private": true,
-  "description": "Viet Lac So - ban viet lai (web core + Android PWA + print agent). P2.0: engine render trÃªn snapshot plain-data, khÃ´ng cáº§n Mongoose/MongoDB.",
-  "//": "no \"type\":\"module\" â€” vendor/server cá»§a báº£n cÅ© lÃ  CJS mixed ESM, Ã©p ESM sáº½ vá»¡ (schema.plugin nháº­n {default}). File .mjs cá»§a mÃ¬nh váº«n lÃ  ESM theo Ä‘uÃ´i.",
+  "description": "Việt Lạc Sớ - bản viết lại (web core + Android PWA + print agent). P2.2: PDF đúng khổ mm, font Hán Nôm nhúng, print agent Windows.",
+  "//": "không đặt \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
   "engines": {
     "node": ">=18"
   },
@@ -11,11 +11,14 @@
     "build:engine": "node packages/engine/build.mjs",
     "migrate": "node scripts/migrate.mjs",
     "api": "node packages/api/src/server.mjs",
+    "agent": "node packages/print-agent/src/agent.mjs",
     "test:golden": "node packages/engine/build.mjs && node tests/golden/render.mjs",
     "test:snapshot": "node packages/engine/build.mjs && node --test tests/snapshot/parity.test.mjs",
     "test:codec": "node packages/engine/build.mjs && node --test tests/snapshot/codec.test.mjs",
     "test:api": "node --test tests/api/",
-    "test": "npm run test:golden && npm run test:snapshot && npm run test:codec && npm run test:api",
+    "test:pdf": "node --test tests/pdf/",
+    "test:print": "node --test tests/print/",
+    "test": "npm run test:golden && npm run test:snapshot && npm run test:codec && npm run test:api && npm run test:pdf && npm run test:print",
     "golden:ref": "node scripts/golden-ref.mjs"
   },
   "dependencies": {
@@ -39,6 +42,7 @@
     "mongoose-explain": "^0.2.2",
     "node-cache": "^5.1.2",
     "opentype.js": "^1.3.4",
+    "playwright": "^1.49.1",
     "pubsub-js": "^1.9.4",
     "source-map-support": "^0.5.21",
     "spliddit": "^2.1.1",

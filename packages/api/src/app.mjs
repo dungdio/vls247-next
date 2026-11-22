@@ -10,9 +10,10 @@ import Fastify from 'fastify';
 import jwt from '@fastify/jwt';
 import cors from '@fastify/cors';
 import mongoose from 'mongoose';
+import crypto from 'node:crypto';
 
 import { hashPassword, verifyPassword, passwordPolicy } from './password.mjs';
-import { userDto, householdDto, personDto, templateDto, templateSetDto, templateRuleDto } from './dto.mjs';
+import { userDto, householdDto, personDto, templateDto, templateSetDto, templateRuleDto, printJobDto } from './dto.mjs';
 
 const { ObjectId } = mongoose.mongo;
 
@@ -27,12 +28,12 @@ const fail = (reply, status, code, message) => reply.code(status).send({ error: 
 
 const asOid = (id) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
 
-export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
+export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '' } = {}) {
     if (!db) throw new Error('buildApp: thiếu db');
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
 
     const app = Fastify({ logger });
-    const { users, households, persons, templates, templateRules, templateSets, templatePayloads } = db.collections;
+    const { users, households, persons, templates, templateRules, templateSets, templatePayloads, printJobs } = db.collections;
 
     app.register(cors, { origin: true });
     app.register(jwt, { secret: jwtSecret });
@@ -364,6 +365,212 @@ export function buildApp({ db, engine, jwtSecret, logger = false } = {}) {
             req.log.error(err);
             return fail(reply, 422, 'RENDER_FAILED', `Không render được: ${err.message}`);
         }
+    });
+
+    // Sinh PDF cho (tenant, template, hộ). Dùng chung cho /render/pdf và /print/jobs/:id/pdf.
+    // Trả {pdf, pages, paper, widthMm, heightMm} hoặc ném lỗi có `.status/.code`.
+    const buildPdf = async ({ tenantId, templateId, householdId, lang, paper = 'A3s' }) => {
+        const err = (status, code, message) => Object.assign(new Error(message), { status, code });
+        if (!engine) throw err(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+        if (!makePdf) throw err(503, 'PDF_UNAVAILABLE', 'PDF renderer chưa sẵn sàng');
+        const tpl = await templates.findOne({ _id: templateId, tenantId }, { projection: { _id: 1 } });
+        if (!tpl) throw err(404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const _hh = asOid(householdId);
+        if (!_hh) throw err(400, 'BAD_ID', 'householdId không hợp lệ');
+        const hh = await households.findOne({ _id: _hh, tenantId }, { projection: { _id: 1 } });
+        if (!hh) throw err(404, 'NOT_FOUND', 'Không tìm thấy hộ');
+        const personCount = await persons.countDocuments({ householdId: _hh, tenantId, active: { $ne: false } });
+        if (personCount === 0) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+
+        const { output } = await engine.buildSnapshot({ longsoId: templateId, familyId: householdId, lang: lang || undefined });
+        const parts = (output.worships || []).map(w => engine.html(w.lshtml)).filter(Boolean);
+        if (!parts.length) throw err(422, 'RENDER_FAILED', 'Không có trang nào để in');
+        const html = parts.join('<div style="page-break-before:always"></div>');
+        const r = await makePdf(html, { paper });
+        return { ...r, pages: parts.length };
+    };
+
+    // ---------------- PDF ----------------
+    // Sinh PDF đúng khổ giấy in thật (A3s 470x300mm mặc định). Font Hán Nôm nhúng từ
+    // thư mục font của bản cài (máy chủ không cài font).
+    app.post('/v1/render/pdf', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                required: ['templateId', 'householdId'],
+                additionalProperties: false,
+                properties: {
+                    templateId: { type: 'integer' },
+                    householdId: { type: 'string', minLength: 1 },
+                    lang: { type: 'string', enum: ['qn', 'nom', 'songngu'] },
+                    paper: { type: 'string', enum: ['A4', 'A3', 'A3s', 'long', 'super_long', 'A2'] },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        try {
+            const { pdf, widthMm, heightMm, paper, pages } = await buildPdf({
+                tenantId: req.user.tenantId,
+                templateId: req.body.templateId,
+                householdId: req.body.householdId,
+                lang: req.body.lang,
+                paper: req.body.paper || 'A3s',
+            });
+            reply.header('content-type', 'application/pdf');
+            reply.header('x-vls-paper', `${paper} ${widthMm}x${heightMm}mm`);
+            reply.header('x-vls-pages', String(pages));
+            reply.header('content-disposition', `inline; filename="so-${req.body.templateId}-${req.body.householdId}.pdf"`);
+            return reply.send(pdf);
+        } catch (e) {
+            req.log.error(e);
+            return fail(reply, e.status || 422, e.code || 'RENDER_FAILED', e.message);
+        }
+    });
+
+    // ---------------- print jobs ----------------
+    // Agent xác thực bằng token riêng (header x-agent-token), KHÔNG dùng JWT người dùng.
+    const requireAgent = async (req, reply) => {
+        const given = String(req.headers['x-agent-token'] || '');
+        if (!agentToken || given.length !== agentToken.length) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
+        const a = Buffer.from(given);
+        const b = Buffer.from(agentToken);
+        if (!crypto.timingSafeEqual(a, b)) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
+    };
+
+    app.post('/v1/print/jobs', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                required: ['templateId', 'householdId'],
+                additionalProperties: false,
+                properties: {
+                    templateId: { type: 'integer' },
+                    householdId: { type: 'string', minLength: 1 },
+                    lang: { type: 'string', enum: ['qn', 'nom', 'songngu'] },
+                    paper: { type: 'string', enum: ['A4', 'A3', 'A3s', 'long', 'super_long', 'A2'] },
+                    printer: { type: 'string', maxLength: 200 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const tenantId = req.user.tenantId;
+        const tpl = await templates.findOne({ _id: req.body.templateId, tenantId }, { projection: { _id: 1 } });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const _hh = asOid(req.body.householdId);
+        if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
+        const hh = await households.findOne({ _id: _hh, tenantId }, { projection: { _id: 1 } });
+        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
+        const personCount = await persons.countDocuments({ householdId: _hh, tenantId, active: { $ne: false } });
+        if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+
+        const doc = {
+            tenantId,
+            templateId: req.body.templateId,
+            householdId: _hh,
+            lang: req.body.lang || null,
+            paper: req.body.paper || 'A3s',
+            printer: req.body.printer || '',
+            status: 'queued',
+            createdAt: new Date(),
+        };
+        const { insertedId } = await printJobs.insertOne(doc);
+        return reply.code(201).send(printJobDto({ ...doc, _id: insertedId }));
+    });
+
+    app.get('/v1/print/jobs', { preHandler: authenticate }, async (req) => {
+        const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
+        const offset = Math.max(Number(req.query.offset) || 0, 0);
+        const filter = { tenantId: req.user.tenantId };
+        if (req.query.status) filter.status = String(req.query.status);
+        const [items, total] = await Promise.all([
+            printJobs.find(filter).sort({ createdAt: -1 }).skip(offset).limit(limit).toArray(),
+            printJobs.countDocuments(filter),
+        ]);
+        return { items: items.map(printJobDto), total, limit, offset };
+    });
+
+    app.get('/v1/print/jobs/:id', { preHandler: authenticate }, async (req, reply) => {
+        const oid = asOid(req.params.id);
+        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
+        const job = await printJobs.findOne({ _id: oid, tenantId: req.user.tenantId });
+        if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
+        return printJobDto(job);
+    });
+
+    // Claim nguyên tử: chỉ 1 agent lấy được 1 job (findOneAndUpdate có sort theo thời gian).
+    app.post('/v1/print/agent/claim', { preHandler: requireAgent }, async (req, reply) => {
+        const res = await printJobs.findOneAndUpdate(
+            { status: 'queued' },
+            { $set: { status: 'claimed', claimedBy: String(req.headers['x-agent-id'] || 'agent'), claimedAt: new Date() } },
+            { sort: { createdAt: 1 }, returnOriginal: false }
+        );
+        const job = res && (res.value || res);
+        if (!job || !job._id) return reply.code(204).send();
+        return printJobDto(job);
+    });
+
+    app.get('/v1/print/jobs/:id/pdf', { preHandler: requireAgent }, async (req, reply) => {
+        const oid = asOid(req.params.id);
+        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
+        const job = await printJobs.findOne({ _id: oid });
+        if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
+        try {
+            const { pdf, widthMm, heightMm, paper, pages } = await buildPdf({
+                tenantId: job.tenantId,
+                templateId: job.templateId,
+                householdId: String(job.householdId),
+                lang: job.lang || undefined,
+                paper: job.paper,
+            });
+            if (job.status === 'claimed') {
+                await printJobs.updateOne({ _id: oid }, { $set: { pages } });
+            }
+            reply.header('content-type', 'application/pdf');
+            reply.header('x-vls-paper', `${paper} ${widthMm}x${heightMm}mm`);
+            return reply.send(pdf);
+        } catch (e) {
+            req.log.error(e);
+            return fail(reply, e.status || 422, e.code || 'RENDER_FAILED', e.message);
+        }
+    });
+
+    app.post('/v1/print/jobs/:id/result', {
+        preHandler: requireAgent,
+        schema: {
+            body: {
+                type: 'object',
+                required: ['ok'],
+                additionalProperties: false,
+                properties: {
+                    ok: { type: 'boolean' },
+                    pages: { type: ['integer', 'null'] },
+                    error: { type: 'string', maxLength: 2000 },
+                    dryRun: { type: 'boolean' },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const oid = asOid(req.params.id);
+        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
+        const ok = req.body.ok;
+        const res = await printJobs.findOneAndUpdate(
+            { _id: oid },
+            {
+                $set: {
+                    status: ok ? 'printed' : 'failed',
+                    pages: req.body.pages === undefined ? null : req.body.pages,
+                    error: ok ? null : String(req.body.error || 'in thất bại'),
+                    dryRun: !!req.body.dryRun,
+                    finishedAt: new Date(),
+                },
+            },
+            { returnOriginal: false }
+        );
+        const job = res && (res.value || res);
+        if (!job || !job._id) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
+        return printJobDto(job);
     });
 
     return app;

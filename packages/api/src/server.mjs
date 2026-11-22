@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { connect } from './db.mjs';
 import { buildApp } from './app.mjs';
 import { hashPassword } from './password.mjs';
+import { renderPdf, closePdfRenderer } from './pdf.mjs';
 
 const require = createRequire(import.meta.url);
 const engineBundle = require('../../engine/dist/engine.cjs');
@@ -52,12 +53,17 @@ async function main() {
         }
     }
 
-    const app = buildApp({ db, engine, jwtSecret });
+    const fontsDir = process.env.VLS_FONTS_DIR;
+    if (!fontsDir) console.warn('cảnh báo: thiếu VLS_FONTS_DIR -> /v1/render/pdf trả 503 PDF_UNAVAILABLE');
+    const makePdf = fontsDir ? (html, opts) => renderPdf(html, { ...opts, fontsDir }) : null;
+
+    const app = buildApp({ db, engine, jwtSecret, makePdf });
     await app.listen({ port: PORT, host: '127.0.0.1' });
     console.log(`api: http://127.0.0.1:${PORT}`);
 
     const shutdown = async () => {
         await app.close();
+        await closePdfRenderer();
         if (access) await access.close();
         await db.close();
         process.exit(0);

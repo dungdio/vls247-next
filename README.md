@@ -26,8 +26,12 @@ Chi tiết + bằng chứng + giới hạn còn lại: [`docs/P2.0.md`](docs/P2.
 liêm luật in của từng mẫu, và payload bố cục (5 khổ giấy × 552 ô/mẫu) — tất cả lọc theo tenant.
 Chi tiết: [`docs/P2.1.md`](docs/P2.1.md).
 
-Chưa làm: PDF/print agent (P2.2), sửa chữ trong sớ (P2.3), UI (P3), mobile (P4), đóng gói dictionary
-để render offline trên máy khác.
+**P2.2 — PDF đúng khổ in + print agent Windows.** `POST /v1/render/pdf` sinh PDF đúng khổ thật
+(A3s 470×300mm mặc định; A2/A3/long/super_long), font Hán Nôm nhúng từ thư mục font của bản cài.
+Hàng đợi in `queued → claimed → printed|failed` + agent Windows (`--dry-run` để nghiệm thu không cần
+máy in thật). Chi tiết + số đo: [`docs/P2.2.md`](docs/P2.2.md).
+
+Chưa làm: sửa chữ trong sớ (P2.3), UI (P3), mobile (P4), đóng gói dictionary để render offline trên máy khác.
 
 ## Cấu trúc
 
@@ -41,13 +45,17 @@ packages/engine/
   src/snapshot/      # codec.js (JSON-safe) + record.js (recorder/replay) + build.js
   src/access/models.js            # createModelsAccess({uri}) — impl đọc DB mặc định
   build.mjs          # esbuild -> dist/engine.cjs
-packages/api/src/    # Fastify: app / db / password / dto / server
+packages/api/src/    # Fastify: app / db / password / dto / server / pdf
+packages/print-agent/src/agent.mjs  # claim job -> tải PDF -> in (PrintTo) hoặc --dry-run
 tests/golden/        # expected.json (baseline từ app gốc) + render.mjs
 tests/snapshot/      # parity.test.mjs (cần DB+font) + codec.test.mjs (offline, chạy trên CI)
 tests/api/           # contract test (node:test + fastify.inject) + e2e render
+tests/pdf/           # PDF: khổ mm, font nhúng, tenant isolation (cần Chrome + font)
+tests/print/         # agent: claim/result/dry-run, chạy API thật trên port tạm
 scripts/migrate.mjs  # vls (read-only) -> vls2: render store + domain + integrity
 scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ (GOLDEN_SPEC="id:family,...")
-scripts/dev/         # công cụ một lần: extract/rewire/check method, probe codec, diff snapshot
+scripts/dev/         # công cụ một lần: extract/rewire/check method, probe codec/pdf, diff snapshot
+docs/DISCOVERY.md, docs/P1.md, docs/P2.0.md, docs/P2.1.md, docs/P2.2.md
 docs/DISCOVERY.md, docs/P1.md, docs/P2.0.md, docs/P2.1.md
 ```
 
@@ -68,8 +76,12 @@ node scripts/migrate.mjs --drop                       # vls -> vls2 (source khô
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
 npm run test:golden                                   # 10/10 sau migrate
 npm run test:api                                      # 26/26 (cần VLS_FONTS_DIR cho 3 e2e)
+node --test tests/pdf/                                # 4/4, cần Chrome hệ thống + font
+node --test tests/print/                              # 2/2, cần DB (agent gọi HTTP thật)
 
 $env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
+$env:VLS_AGENT_TOKEN = '<token-in>'
+npm run agent -- --api http://127.0.0.1:3100 --token <token-in> --out C:\vls-spool --dry-run --once
 ```
 
 Kết quả golden đúng:

@@ -75,3 +75,17 @@ export const templateRuleDto = (r) => ({
     config: r.config || {},
     updatedAt: iso(r.updatedAt),
 });
+
+export const printJobDto = (j) => ({
+    id: String(j._id),
+    templateId: j.templateId === undefined ? null : String(j.templateId),
+    householdId: j.householdId === undefined ? null : String(j.householdId),
+    paper: str(j.paper),
+    printer: str(j.printer),
+    status: str(j.status),
+    claimedBy: str(j.claimedBy),
+    error: j.error ? str(j.error) : null,
+    createdAt: iso(j.createdAt),
+    claimedAt: iso(j.claimedAt),
+    finishedAt: iso(j.finishedAt),
+});

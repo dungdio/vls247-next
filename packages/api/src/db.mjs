@@ -22,6 +22,7 @@ export async function connect(uri) {
             templates: db.collection('templates'),
             templateRules: db.collection('templateRules'),
             templateSets: db.collection('templateSets'),
+            printJobs: db.collection('printJobs'),
             // Render store do migrate copy từ bản cài gốc; engine đọc theo `_id` nên
             // payload template (≈1,5 MB/doc) không nhân đôi sang collection domain.
             templatePayloads: db.collection('longsos'),
