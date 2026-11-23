@@ -37,7 +37,17 @@ override chữ từng bản sớ (optimistic concurrency `rev` → 409, soft del
 Test thật: golden 10/10, api 32/32, e2e 13/13, editor browser 390×844 1/1.
 Chi tiết: [`docs/P2.3.md`](docs/P2.3.md) · nghiên cứu gốc: [`docs/P2.3-research.md`](docs/P2.3-research.md).
 
-Chưa làm: conflict UI 2 phiên trong browser, PWA/offline (P3/P4), đóng gói dictionary để render offline trên máy khác.
+**P3 — ứng dụng Web hoàn chỉnh + Android PWA.** UI tách khỏi editor một-màn của P2.3: app shell
+(sidebar ≥1080px / bottom nav mobile), 4 đích đến (Hộ → Lòng sớ → Soạn sớ → Việc in) + Tài khoản,
+design system "giấy và mực", loading/empty/error/offline/conflict states, PWA (manifest + service
+worker cache app shell, **không** cache `/v1/*`). Sửa 8 lỗi thật (nặng nhất: thầy mới đăng ký không
+thấy lòng sớ nào; PDF luôn 404 vì `apiBlob` gửi GET). Số đo hiệu năng: shell 68 ms DCL / 616 ms
+networkidle / 15 request / 129 KB; preview 714 ms lần đầu, 233 ms khi đã cache.
+Chi tiết + bằng chứng: [`docs/P3.md`](docs/P3.md) · [`docs/P3-UX-Audit.md`](docs/P3-UX-Audit.md) ·
+[`docs/P3-Performance.md`](docs/P3-Performance.md) · [`docs/P3-PWA.md`](docs/P3-PWA.md).
+
+Chưa làm: cài thử trên Android thật (mới kiểm bằng emulation), in hàng loạt nhiều hộ, sửa nội dung mẫu
+dùng chung (đang khoá), sweeper cho job kẹt `claimed`.
 
 ## Cấu trúc
 
@@ -58,11 +68,13 @@ tests/snapshot/      # parity.test.mjs (cần DB+font) + codec.test.mjs (offline
 tests/api/           # contract test (node:test + fastify.inject) + e2e render
 tests/pdf/           # PDF: khổ mm, font nhúng, tenant isolation (cần Chrome + font)
 tests/print/         # agent: claim/result/dry-run, chạy API thật trên port tạm
+tests/e2e/           # luồng thật: engine + API + Mongo + Chrome (sửa dữ liệu -> PDF -> job in)
+tests/web/           # journey browser: hộ/tín chủ/ô chữ/PDF, job in, 409, tenant, PWA (390×844)
+packages/web/        # UI P3: index.html, app.css, manifest, sw.js, icons, js/{api,ui,nav,main,views/*}
 scripts/migrate.mjs  # vls (read-only) -> vls2: render store + domain + integrity
 scripts/golden-ref.mjs # sinh lại baseline từ bản cài cũ (GOLDEN_SPEC="id:family,...")
-scripts/dev/         # công cụ một lần: extract/rewire/check method, probe codec/pdf, diff snapshot
-docs/DISCOVERY.md, docs/P1.md, docs/P2.0.md, docs/P2.1.md, docs/P2.2.md
-docs/DISCOVERY.md, docs/P1.md, docs/P2.0.md, docs/P2.1.md
+scripts/dev/         # công cụ một lần: extract/rewire method, probe codec/pdf, make-icons, measure-web
+docs/DISCOVERY.md, docs/P1.md … docs/P3.md (+ P3-UX-Audit / P3-Performance / P3-PWA), docs/re/
 ```
 
 ## Chạy
@@ -81,13 +93,16 @@ node scripts/migrate.mjs --dry-run                    # xem kế hoạch, không
 node scripts/migrate.mjs --drop                       # vls -> vls2 (source không bị ghi; giữ users + dữ liệu API)
 $env:VLS_MONGO_URI = 'mongodb://127.0.0.1:7102/vls2'
 npm run test:golden                                   # 10/10 sau migrate
-npm run test:api                                      # 26/26 (cần VLS_FONTS_DIR cho 3 e2e)
+npm run test:api                                      # 32/32 (cần VLS_FONTS_DIR cho 3 e2e)
 node --test tests/pdf/                                # 4/4, cần Chrome hệ thống + font
 node --test tests/print/                              # 2/2, cần DB (agent gọi HTTP thật)
+node --test tests/e2e/                                # 13/13, engine + Mongo + Chrome
+node --test tests/web/                                # 5/5 journey browser (Chrome + Mongo)
 
-$env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3100
+$env:VLS_JWT_SECRET = '<secret>'; npm run api         # http://127.0.0.1:3000 (API + UI + /sw.js)
 $env:VLS_AGENT_TOKEN = '<token-in>'
-npm run agent -- --api http://127.0.0.1:3100 --token <token-in> --out C:\vls-spool --dry-run --once
+npm run agent -- --api http://127.0.0.1:3000 --token <token-in> --tenant t_xxx --out C:\vls-spool --dry-run --once
+node scripts/dev/measure-web.mjs                      # đo hiệu năng thật -> p3-perf.json
 ```
 
 Kết quả golden đúng:
@@ -109,3 +124,9 @@ GOLDEN OK — 10/10 templates khớp bản gốc
   bản replay in "Chủ hộ Vô Danh" — parity test bắt được đúng lỗi này.
 - `templates` chỉ chứa metadata; payload (~1,5 MB/mẫu) nằm ở `vls2.longsos`, engine đọc theo `_id`.
 - Snapshot ~1.2 MB/case (template rất lớn); chưa nén/tách payload — nằm trong kế hoạch P2.
+- Thư viện mẫu/bộ sớ/liêm luật là dữ liệu tham chiếu dùng chung: `libraryScope(tenantId)` cho tenant
+  khác đọc thêm tenant `legacy`, còn hộ/tín chủ/job in thì **luôn** lọc đúng `tenantId`.
+- Mặt quốc ngữ khi in đi qua `capitalismWord` (viết hoa chữ đầu, hạ phần còn lại) — `ZZPROBE` in ra
+  `Zzprobe`. Mặt Nôm giữ nguyên. Đừng viết test so khớp hoa/thường trên mặt qn.
+- Service worker chỉ cache app shell; `/v1/*` không bao giờ vào cache (ranh giới tenant trên thiết bị
+  dùng chung). Xem `docs/P3-PWA.md`.

@@ -1,0 +1,19 @@
+{
+  "name": "VLS247 — Sớ",
+  "short_name": "Sớ 24.7",
+  "description": "Soạn, sửa và in sớ theo khổ thật; dữ liệu theo từng thầy.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f5f0",
+  "theme_color": "#f7f5f0",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/w/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/w/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/w/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

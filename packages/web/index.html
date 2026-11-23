@@ -1,105 +1,44 @@
 <!doctype html>
 <html lang="vi">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>VLS247 — Sửa sớ</title>
-    <link rel="stylesheet" href="/app.css">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f7f5f0" />
+<meta name="description" content="VLS247 Next — soạn và in sớ" />
+<title>VLS247</title>
+<link rel="manifest" href="/w/manifest.webmanifest" />
+<link rel="icon" href="/w/icons/icon-192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="/w/icons/icon-192.png" />
+<link rel="stylesheet" href="/w/app.css" />
 </head>
 <body>
+<a class="skip" href="#main">Bỏ qua điều hướng</a>
+<div id="offline-bar" class="offline-bar" hidden>Mất mạng — thao tác cần máy chủ sẽ không lưu được.</div>
+<div id="view-login" class="view-login" hidden></div>
+<div id="shell" class="shell" hidden>
+  <aside class="sidebar" aria-label="Điều hướng chính">
+    <div class="brand"><span class="brand-mark">VLS</span><span class="brand-name">Sớ 24.7</span></div>
+    <nav class="nav" id="nav-desktop"></nav>
+    <div class="sidebar-foot">
+      <div class="who" id="who"></div>
+      <a class="btn btn-ghost btn-sm" href="#/account" data-nav>Tài khoản</a>
+    </div>
+  </aside>
+  <div class="body">
     <header class="topbar">
-        <strong>VLS247</strong>
-        <span id="ctx" class="ctx"></span>
-        <span id="dirty" class="dirty" hidden>chưa lưu</span>
+      <button class="btn btn-ghost btn-icon" id="btn-back" hidden aria-label="Quay lại">←</button>
+      <h1 class="page-title" id="page-title">Hộ gia đình</h1>
+      <div class="topbar-actions" id="topbar-actions"></div>
     </header>
-
-    <main id="view-login" class="view">
-        <h1>Đăng nhập</h1>
-        <form id="login-form" class="stack">
-            <label>Email <input id="email" type="email" autocomplete="username" required></label>
-            <label>Mật khẩu <input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
-            <div class="row">
-                <button type="submit" class="primary">Đăng nhập</button>
-                <button type="button" id="btn-register">Tạo tài khoản</button>
-            </div>
-            <p id="login-msg" class="msg" role="status"></p>
-        </form>
-    </main>
-
-    <main id="view-picker" class="view" hidden>
-        <h1>Chọn sớ và hộ</h1>
-        <label>Tìm mẫu sớ <input id="q-template" type="search" placeholder="tên mẫu…"></label>
-        <label>Mẫu sớ <select id="sel-template" size="1"></select></label>
-        <label>Tìm hộ <input id="q-household" type="search" placeholder="tên hộ…"></label>
-        <label>Hộ gia đình <select id="sel-household"></select></label>
-        <p id="picker-msg" class="msg" role="status"></p>
-        <button id="btn-open" class="primary">Mở để sửa</button>
-    </main>
-
-    <main id="view-editor" class="view" hidden>
-        <nav class="tabs" role="tablist">
-            <button role="tab" data-tab="persons" aria-selected="true">Tín chủ</button>
-            <button role="tab" data-tab="addresses">Địa chỉ</button>
-            <button role="tab" data-tab="ceremony">Cung</button>
-            <button role="tab" data-tab="cells">Chữ trên sớ</button>
-        </nav>
-
-        <section id="tab-persons" class="tabpanel">
-            <div class="panel-head">
-                <h2>Tín chủ</h2>
-                <button id="btn-add-person">+ Thêm</button>
-            </div>
-            <p class="hint">Dữ liệu này dùng chung cho mọi sớ của hộ. Sửa ở đây là đổi cho tất cả.</p>
-            <div id="list-persons" class="list"></div>
-        </section>
-
-        <section id="tab-addresses" class="tabpanel" hidden>
-            <div class="panel-head">
-                <h2>Địa chỉ cúng</h2>
-                <button id="btn-add-address">+ Thêm</button>
-            </div>
-            <p class="hint">Địa chỉ dùng chung cho mọi sớ của hộ.</p>
-            <div id="list-addresses" class="list"></div>
-        </section>
-
-        <section id="tab-ceremony" class="tabpanel" hidden>
-            <h2>Ngày giờ và nơi cúng</h2>
-            <p class="hint">Cung dùng chung cho mọi sớ của hộ.</p>
-            <form id="form-ceremony" class="stack">
-                <label>Ngày cúng (dương lịch) <input id="c-ngay" type="date"></label>
-                <label>Giờ cúng <input id="c-gio" maxlength="40" placeholder="vd: thìn"></label>
-                <label>Nơi cúng <select id="c-noi"></select></label>
-                <label>Tuần cung <select id="c-tuan"></select></label>
-                <div class="row">
-                    <button type="submit" class="primary">Lưu cung</button>
-                    <span id="c-rev" class="rev"></span>
-                </div>
-            </form>
-        </section>
-
-        <section id="tab-cells" class="tabpanel" hidden>
-            <h2>Chữ trên sớ</h2>
-            <p class="hint">Chỉ đổi cho <b>bản sớ này</b> (mẫu + hộ đang chọn), không đổi mẫu gốc.</p>
-            <label>Tìm chữ <input id="q-cell" type="search" placeholder="gõ chữ cần sửa…"></label>
-            <div id="cells-info" class="msg"></div>
-            <div id="list-cells" class="list"></div>
-            <div class="row sticky-actions">
-                <button id="btn-save-cells" class="primary">Lưu chữ trên sớ</button>
-                <button id="btn-reset-cells">Xoá mọi chỉnh chữ của bản này</button>
-            </div>
-        </section>
-
-        <div class="actions">
-            <button id="btn-preview">Xem trước</button>
-            <button id="btn-pdf">Xuất PDF</button>
-            <button id="btn-print">Tạo việc in</button>
-            <button id="btn-back">Đổi sớ/hộ</button>
-        </div>
-        <p id="editor-msg" class="msg" role="status"></p>
-        <div id="print-jobs" class="list"></div>
-        <iframe id="preview" class="preview" title="Xem trước sớ" hidden></iframe>
-    </main>
-
-    <script src="/app.js" defer></script>
+    <main id="main" class="main" tabindex="-1"></main>
+    <nav class="bottomnav" id="nav-mobile" aria-label="Điều hướng chính"></nav>
+  </div>
+</div>
+<div id="boot" class="boot">
+  <div class="boot-mark">VLS</div>
+  <p class="muted">Đang mở…</p>
+</div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="/w/js/main.js"></script>
 </body>
 </html>

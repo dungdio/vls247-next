@@ -29,6 +29,11 @@ const fail = (reply, status, code, message) => reply.code(status).send({ error: 
 
 const asOid = (id) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
 
+// Thư viện lòng sớ / liêm luật / bộ sớ được migrate 1 lần từ bản gốc và là dữ liệu tham chiếu
+// dùng chung: mọi tenant đọc được thư viện của tenant gốc, nhưng vẫn có thể có bản riêng của mình.
+const libraryScope = (tenantId) =>
+    tenantId === DEFAULT_TENANT ? { tenantId } : { $or: [{ tenantId }, { tenantId: DEFAULT_TENANT }] };
+
 export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '' } = {}) {
     if (!db) throw new Error('buildApp: thiếu db');
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
@@ -462,7 +467,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!hh) return;
         const templateId = overrideQuery(req.params.templateId);
         if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
-        const tpl = await templates.findOne({ _id: templateId, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: templateId, ...libraryScope(req.user.tenantId) }, { projection: { _id: 1 } });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const r = await repo.putOverride({
             tenantId: req.user.tenantId,
@@ -490,7 +495,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!hh) return;
         const templateId = overrideQuery(req.params.templateId);
         if (templateId === null) return fail(reply, 400, 'BAD_ID', 'templateId phải là số nguyên');
-        const tpl = await templates.findOne({ _id: templateId, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: templateId, ...libraryScope(req.user.tenantId) }, { projection: { _id: 1 } });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         if (!hh.legacyId) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ này chưa có dữ liệu để dựng sớ');
         if ((await repo.countPersons(hh)) === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để dựng sớ');
@@ -526,7 +531,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/templates', { preHandler: authenticate }, async (req) => {
         const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
         const offset = Math.max(Number(req.query.offset) || 0, 0);
-        const filter = { tenantId: req.user.tenantId };
+        const filter = libraryScope(req.user.tenantId);
         if (req.query.lang) filter.lang = String(req.query.lang);
         if (req.query.kind) filter.kind = String(req.query.kind);
         if (req.query.q) filter.name = { $regex: String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
@@ -540,7 +545,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/templates/:id', { preHandler: authenticate }, async (req, reply) => {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return fail(reply, 400, 'BAD_ID', 'id phải là số nguyên');
-        const doc = await templates.findOne({ _id: id, tenantId: req.user.tenantId });
+        const doc = await templates.findOne({ _id: id, ...libraryScope(req.user.tenantId) });
         if (!doc) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         return templateDto(doc);
     });
@@ -550,9 +555,9 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/templates/:id/rules', { preHandler: authenticate }, async (req, reply) => {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return fail(reply, 400, 'BAD_ID', 'id phải là số nguyên');
-        const tpl = await templates.findOne({ _id: id, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: id, ...libraryScope(req.user.tenantId) }, { projection: { _id: 1 } });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
-        const rule = await templateRules.findOne({ tenantId: req.user.tenantId, longSoId: id });
+        const rule = await templateRules.findOne({ ...libraryScope(req.user.tenantId), longSoId: id });
         if (!rule) return fail(reply, 404, 'NOT_FOUND', 'Mẫu sớ chưa có liêm luật');
         return templateRuleDto(rule);
     });
@@ -562,7 +567,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/templates/:id/payload', { preHandler: authenticate }, async (req, reply) => {
         const id = Number(req.params.id);
         if (!Number.isInteger(id)) return fail(reply, 400, 'BAD_ID', 'id phải là số nguyên');
-        const tpl = await templates.findOne({ _id: id, tenantId: req.user.tenantId });
+        const tpl = await templates.findOne({ _id: id, ...libraryScope(req.user.tenantId) });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const payload = await templatePayloads.findOne(
             { _id: tpl._id },
@@ -583,7 +588,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/template-sets', { preHandler: authenticate }, async (req) => {
         const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
         const offset = Math.max(Number(req.query.offset) || 0, 0);
-        const filter = { tenantId: req.user.tenantId };
+        const filter = libraryScope(req.user.tenantId);
         if (req.query.q) filter.name = { $regex: String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
         const [items, total] = await Promise.all([
             templateSets.find(filter).sort({ name: 1 }).skip(offset).limit(limit).toArray(),
@@ -595,10 +600,10 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.get('/v1/template-sets/:id', { preHandler: authenticate }, async (req, reply) => {
         const oid = asOid(req.params.id);
         if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const set = await templateSets.findOne({ _id: oid, tenantId: req.user.tenantId });
+        const set = await templateSets.findOne({ _id: oid, ...libraryScope(req.user.tenantId) });
         if (!set) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy bộ sớ');
         const members = await templates
-            .find({ tenantId: req.user.tenantId, _id: { $in: set.templateIds || [] } })
+            .find({ ...libraryScope(req.user.tenantId), _id: { $in: set.templateIds || [] } })
             .sort({ _id: 1 })
             .toArray();
         return { ...templateSetDto(set), templates: members.map(templateDto) };
@@ -621,7 +626,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         },
     }, async (req, reply) => {
         if (!engine) return fail(reply, 503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
-        const tpl = await templates.findOne({ _id: req.body.templateId, tenantId: req.user.tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: req.body.templateId, ...libraryScope(req.user.tenantId) }, { projection: { _id: 1 } });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(req.body.householdId);
         if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
@@ -671,7 +676,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         const err = (status, code, message) => Object.assign(new Error(message), { status, code });
         if (!engine) throw err(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
         if (!makePdf) throw err(503, 'PDF_UNAVAILABLE', 'PDF renderer chưa sẵn sàng');
-        const tpl = await templates.findOne({ _id: templateId, tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: templateId, ...libraryScope(tenantId) }, { projection: { _id: 1 } });
         if (!tpl) throw err(404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(householdId);
         if (!_hh) throw err(400, 'BAD_ID', 'householdId không hợp lệ');
@@ -749,6 +754,13 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         req.agentTenant = tenant;
     };
 
+    // Tải PDF của một job: agent (in) hoặc chính người dùng tenant đó (xem lại bản đã in).
+    const requireAgentOrUser = async (req, reply) => {
+        if (req.headers['x-agent-token']) return requireAgent(req, reply);
+        return authenticate(req, reply);
+    };
+    const tenantOf = (req) => req.agentTenant || (req.user && req.user.tenantId) || '';
+
     app.post('/v1/print/jobs', {
         preHandler: authenticate,
         schema: {
@@ -767,7 +779,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         },
     }, async (req, reply) => {
         const tenantId = req.user.tenantId;
-        const tpl = await templates.findOne({ _id: req.body.templateId, tenantId }, { projection: { _id: 1 } });
+        const tpl = await templates.findOne({ _id: req.body.templateId, ...libraryScope(tenantId) }, { projection: { _id: 1 } });
         if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
         const _hh = asOid(req.body.householdId);
         if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
@@ -847,10 +859,12 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return printJobDto(job);
     });
 
-    app.get('/v1/print/jobs/:id/pdf', { preHandler: requireAgent }, async (req, reply) => {
+    app.get('/v1/print/jobs/:id/pdf', { preHandler: requireAgentOrUser }, async (req, reply) => {
         const oid = asOid(req.params.id);
         if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const job = await printJobs.findOne({ _id: oid, tenantId: req.agentTenant });
+        const tenantId = tenantOf(req);
+        if (!tenantId) return fail(reply, 401, 'UNAUTHENTICATED', 'Thiếu thông tin tenant');
+        const job = await printJobs.findOne({ _id: oid, tenantId });
         if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
         try {
             // In từ snapshot đã đóng băng lúc tạo job — không đọc lại dữ liệu nguồn.

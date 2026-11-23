@@ -1,0 +1,56 @@
+{
+  "base": "http://127.0.0.1:3199",
+  "shell": {
+    "loadMs": 616,
+    "domContentLoaded": 68,
+    "load": 68,
+    "requests": 15,
+    "bytes": 131645,
+    "top": [
+      {
+        "path": "/w/js/views/households.js",
+        "status": 200,
+        "bytes": 33051,
+        "type": "text/javascript; charset=utf-8"
+      },
+      {
+        "path": "/w/js/views/editor.js",
+        "status": 200,
+        "bytes": 21816,
+        "type": "text/javascript; charset=utf-8"
+      },
+      {
+        "path": "/w/app.css",
+        "status": 200,
+        "bytes": 17725,
+        "type": "text/css; charset=utf-8"
+      },
+      {
+        "path": "/w/js/api.js",
+        "status": 200,
+        "bytes": 9596,
+        "type": "text/javascript; charset=utf-8"
+      },
+      {
+        "path": "/w/js/views/templates.js",
+        "status": 200,
+        "bytes": 7566,
+        "type": "text/javascript; charset=utf-8"
+      },
+      {
+        "path": "/w/js/main.js",
+        "status": 200,
+        "bytes": 6875,
+        "type": "text/javascript; charset=utf-8"
+      }
+    ]
+  },
+  "preview": {
+    "firstMs": 714,
+    "secondMs": 233
+  },
+  "dom": {
+    "shellNodes": 104,
+    "heapMb": 14
+  }
+}

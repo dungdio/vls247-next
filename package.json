@@ -1,8 +1,8 @@
 {
   "name": "vls247",
-  "version": "0.6.0-p2.3",
+  "version": "0.7.0-p3",
   "private": true,
-  "description": "Việt Lạc Sớ - bản viết lại (web core + Android PWA + print agent). P2.2: PDF đúng khổ mm, font Hán Nôm nhúng, print agent Windows.",
+  "description": "Việt Lạc Sớ - bản viết lại (web core + Android PWA + print agent). P3: UI web hoàn chỉnh (hộ/lòng sớ/soạn sớ/việc in), PWA, perf đo được.",
   "//": "không đặt \"type\":\"module\" — vendor/server của bản cũ là CJS mixed ESM, ép ESM sẽ vỡ (schema.plugin nhận {default}). File .mjs của mình vẫn là ESM theo đuôi.",
   "engines": {
     "node": ">=18"

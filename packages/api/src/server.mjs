@@ -19,7 +19,16 @@ import { renderPdf, closePdfRenderer } from './pdf.mjs';
 
 const require = createRequire(import.meta.url);
 const WEB_DIR = fileURLToPath(new URL('../../web/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon',
+};
 const DEV_SECRET = 'dev-only-secret-change-me';
 
 const sendWeb = async (reply, name) => {
@@ -27,6 +36,8 @@ const sendWeb = async (reply, name) => {
     if (!file.startsWith(normalize(WEB_DIR))) return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy' } });
     try {
         const buf = await readFile(file);
+        // Shell không để HTTP cache giữ: SW quản phiên bản, tránh HTML cũ dính JS mới.
+        if (extname(file) === '.html' || name === 'sw.js') reply.header('cache-control', 'no-cache');
         return reply.type(TYPES[extname(file)] || 'application/octet-stream').send(buf);
     } catch {
         return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy' } });
@@ -78,10 +89,14 @@ export async function startServer({ port = 3100, host = '127.0.0.1', uri = proce
 
     const app = buildApp({ db, engine, jwtSecret, makePdf, agentToken });
 
-    // Editor tĩnh (packages/web) — 3 file, không thêm dependency.
+    // Web app tĩnh (packages/web). Không thêm dependency: 1 route wildcard + guard traversal.
     app.get('/', (req, reply) => sendWeb(reply, 'index.html'));
-    app.get('/app.js', (req, reply) => sendWeb(reply, 'app.js'));
-    app.get('/app.css', (req, reply) => sendWeb(reply, 'app.css'));
+    app.get('/sw.js', (req, reply) => sendWeb(reply, 'sw.js'));
+    app.get('/w/*', (req, reply) => {
+        const name = String(req.params['*'] || '');
+        if (!name) return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy' } });
+        return sendWeb(reply, name);
+    });
 
     await app.listen({ port, host });
     const actual = app.server.address();
