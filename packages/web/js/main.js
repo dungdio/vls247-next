@@ -140,19 +140,61 @@ const wireShell = () => {
     });
 };
 
+/**
+ * Ba trạng thái mất kết nối phải phân biệt:
+ *  - mất mạng máy (navigator.onLine = false);
+ *  - mất máy chủ (LAN vẫn "online" nhưng tiến trình API tắt) — api.js báo qua `vls:net`;
+ *  - có lại: thăm dò /health mỗi 5 s để tự ẩn thanh cảnh báo, không bắt người dùng F5.
+ */
 const wireNetwork = () => {
     const bar = $('#offline-bar');
+    let serverDown = false;
+    let poller = 0;
+
     const paint = () => {
-        if (bar) bar.hidden = navigator.onLine;
+        if (!bar) return;
+        const serverOnly = serverDown && navigator.onLine;
+        bar.hidden = !(serverDown || !navigator.onLine);
+        bar.textContent = serverOnly
+            ? 'Không kết nối được máy chủ — dữ liệu đang xem vẫn hiển thị, thao tác mới sẽ không lưu được.'
+            : 'Mất mạng — thao tác cần máy chủ sẽ không lưu được.';
     };
+
+    const stopPoll = () => {
+        if (poller) clearInterval(poller);
+        poller = 0;
+    };
+
+    const probe = async () => {
+        try {
+            const res = await fetch('/health', { cache: 'no-store' });
+            if (!res.ok) return;
+            const wasDown = serverDown;
+            serverDown = false;
+            stopPoll();
+            paint();
+            if (wasDown) toast('Đã kết nối lại máy chủ');
+        } catch {
+            /* còn mất kết nối: giữ thanh cảnh báo */
+        }
+    };
+
+    window.addEventListener('vls:net', (e) => {
+        serverDown = !!e.detail?.serverDown;
+        if (serverDown && navigator.onLine && !poller) poller = setInterval(probe, 5000);
+        if (!serverDown) stopPoll();
+        paint();
+    });
     window.addEventListener('online', () => {
         paint();
-        toast('Đã có mạng trở lại');
+        probe();
     });
     window.addEventListener('offline', () => {
         paint();
         toast('Mất mạng — dữ liệu mới sẽ không lưu được', 'err');
     });
+    // Mở app từ cache của service worker khi server đã tắt: thăm dò ngay lần đầu.
+    probe();
     paint();
 };
 

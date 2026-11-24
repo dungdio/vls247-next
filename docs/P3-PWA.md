@@ -23,8 +23,23 @@ dụng và báo rõ. Không làm APK native, không làm offline mutation queue.
   response chứa hộ/tín chủ của một mã thầy, cache chung trên cùng máy sẽ rò dữ liệu giữa các thầy.
 - **Điều hướng (`mode: navigate`)**: network-first, khi lỗi thì trả bản `/` đã cache → app khởi động
   được rồi tự hiện thanh "Mất kết nối" (`#offline-bar`) và các màn hình báo lỗi tải dữ liệu.
-- **Cache có version**: tên cache `vls-shell-v1`. Khi đổi version, `activate` xoá mọi cache khác.
+- **Cache có version**: tên cache `vls-shell-v2`. Khi đổi version, `activate` xoá mọi cache khác.
   Tăng version mỗi lần đổi danh sách `SHELL` hoặc CSS/JS cốt lõi.
+- **Match cache phải `ignoreVary`**: server gắn `Vary: Origin` (CORS) cho mọi response, còn bản precache
+  do SW tải về không có header `Origin`. Không có `ignoreVary` thì mọi request JS/CSS thật của trang
+  trượt cache → mở app khi server tắt ra khung trắng (`ERR_FAILED`). Đã sửa ở `packages/web/sw.js`;
+  đây là lỗi thật phát hiện khi diễn tập "tắt server" chứ không phải khi server còn sống.
+
+## Mất máy chủ (khác mất mạng máy)
+
+`navigator.onLine` vẫn `true` khi tiến trình API tắt trong LAN. Vì vậy trạng thái offline lấy từ **kết quả
+request thật**: `packages/web/js/api.js` phát `vls:net` khi `fetch` ném lỗi mạng và khi request thành công
+trở lại; `packages/web/js/main.js` hiện `#offline-bar` với hai câu khác nhau (mất mạng máy / mất máy chủ) và
+thăm dò `/health` mỗi 5 s để tự ẩn thanh khi server sống lại, không cần F5.
+
+Bằng chứng: `tests/web/offline.test.mjs` (chặn `**/v1/**` + `/health` bằng route abort) và
+`scripts/dev/offline-live.mjs` (chạy server thật, tắt hẳn tiến trình, reload từ cache của service worker,
+bật lại server) — cả 6 bước PASS.
 
 ## Phân loại chức năng theo mạng
 
@@ -76,10 +91,10 @@ sinh bản ghi ma. Nếu sau này cần, phải làm cùng optimistic concurrenc
 
 ```bash
 # phục vụ trực tiếp (dev)
-node packages/api/src/server.mjs          # http://127.0.0.1:3000
+node packages/api/src/server.mjs          # http://127.0.0.1:3100
 
 # production: đặt sau reverse proxy có HTTPS, ví dụ nginx
-#   proxy_pass http://127.0.0.1:3000;
+#   proxy_pass http://127.0.0.1:3100;
 # Bật gzip/brotli ở proxy (app không tự nén).
 ```
 

@@ -6,7 +6,7 @@
  * Offline: mở được khung ứng dụng và báo "mất mạng", không giả vờ có dữ liệu.
  */
 
-const VERSION = 'vls-shell-v1';
+const VERSION = 'vls-shell-v2';
 const SHELL = [
     '/',
     '/w/app.css',
@@ -45,6 +45,11 @@ self.addEventListener('activate', (event) => {
 
 const isApi = (url) => url.pathname.startsWith('/v1/') || url.pathname === '/health';
 
+// Máy chủ gắn `Vary: Origin` (CORS) cho mọi response; mục precache lấy từ SW không có
+// header Origin nên request thật của trang sẽ trượt cache nếu so Vary. Bỏ Vary khi match.
+const fromCache = (req) => caches.match(req, { ignoreVary: true });
+const unavailable = () => new Response('', { status: 504, statusText: 'Offline' });
+
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
@@ -61,19 +66,19 @@ self.addEventListener('fetch', (event) => {
                     caches.open(VERSION).then((c) => c.put('/', copy));
                     return res;
                 })
-                .catch(() => caches.match('/')),
+                .catch(async () => (await fromCache('/')) || unavailable()),
         );
         return;
     }
 
     event.respondWith(
-        caches.match(req).then((hit) => {
+        fromCache(req).then((hit) => {
             const net = fetch(req)
                 .then((res) => {
                     if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
                     return res;
                 })
-                .catch(() => hit);
+                .catch(() => hit || unavailable());
             return hit || net;
         }),
     );

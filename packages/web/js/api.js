@@ -18,6 +18,18 @@ export class ApiError extends Error {
     }
 }
 
+/**
+ * Máy chủ có phản hồi được không. Khác navigator.onLine: mạng LAN vẫn "online"
+ * khi tiến trình server đã tắt, nên phải dựa vào kết quả request thật.
+ */
+let serverDown = false;
+const setServerDown = (down) => {
+    if (serverDown === down) return;
+    serverDown = down;
+    window.dispatchEvent(new CustomEvent('vls:net', { detail: { serverDown: down } }));
+};
+export const serverUnreachable = () => serverDown;
+
 export const session = {
     get token() {
         return localStorage.getItem(TOKEN_KEY) || '';
@@ -99,8 +111,10 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     let res;
     try {
         res = await fetch(path, init);
+        setServerDown(false);
     } catch (err) {
         if (err.name === 'AbortError') throw err;
+        setServerDown(true);
         throw new ApiError(0, 'OFFLINE', 'Không kết nối được máy chủ');
     }
     if (res.status === 401) {
@@ -126,8 +140,10 @@ export async function apiBlob(path, { method = 'GET', body, signal } = {}) {
     let res;
     try {
         res = await fetch(path, init);
+        setServerDown(false);
     } catch (err) {
         if (err.name === 'AbortError') throw err;
+        setServerDown(true);
         throw new ApiError(0, 'OFFLINE', 'Không kết nối được máy chủ');
     }
     if (res.status === 401) {
