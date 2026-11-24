@@ -1,0 +1,183 @@
+{
+ "total": 763,
+ "matched": 744,
+ "nameEq": 744,
+ "uidEq": 744,
+ "kindEq": 744,
+ "langEq": 744,
+ "createdEq": 744,
+ "nameEqButDifferentId": [],
+ "mismatched": [
+  {
+   "id": 9,
+   "reason": "no db doc",
+   "zipName": "Gia Tiên",
+   "byNameIds": [
+    256,
+    498
+   ]
+  },
+  {
+   "id": 82,
+   "reason": "no db doc",
+   "zipName": "Khai Phương",
+   "byNameIds": [
+    331,
+    573
+   ]
+  },
+  {
+   "id": 83,
+   "reason": "no db doc",
+   "zipName": "Phá Ngục",
+   "byNameIds": [
+    332,
+    574
+   ]
+  },
+  {
+   "id": 84,
+   "reason": "no db doc",
+   "zipName": "Quan Xá",
+   "byNameIds": [
+    333,
+    575
+   ]
+  },
+  {
+   "id": 85,
+   "reason": "no db doc",
+   "zipName": "Thỉnh Xá",
+   "byNameIds": [
+    334,
+    576
+   ]
+  },
+  {
+   "id": 86,
+   "reason": "no db doc",
+   "zipName": "Tiểu Xá Thư",
+   "byNameIds": [
+    335,
+    577
+   ]
+  },
+  {
+   "id": 87,
+   "reason": "no db doc",
+   "zipName": "Trạng Tam Phủ",
+   "byNameIds": [
+    336,
+    578
+   ]
+  },
+  {
+   "id": 88,
+   "reason": "no db doc",
+   "zipName": "Điệp Tam Thế",
+   "byNameIds": [
+    337,
+    579
+   ]
+  },
+  {
+   "id": 89,
+   "reason": "no db doc",
+   "zipName": "Bán Khoán",
+   "byNameIds": [
+    338,
+    580
+   ]
+  },
+  {
+   "id": 90,
+   "reason": "no db doc",
+   "zipName": "Bản Khoán",
+   "byNameIds": [
+    339,
+    581
+   ]
+  },
+  {
+   "id": 91,
+   "reason": "no db doc",
+   "zipName": "Chuộc Khoán",
+   "byNameIds": [
+    340,
+    582
+   ]
+  },
+  {
+   "id": 92,
+   "reason": "no db doc",
+   "zipName": "Khoán Nhà Trần",
+   "byNameIds": [
+    341,
+    583
+   ]
+  },
+  {
+   "id": 93,
+   "reason": "no db doc",
+   "zipName": "An Tâm Tượng",
+   "byNameIds": [
+    342,
+    584
+   ]
+  },
+  {
+   "id": 94,
+   "reason": "no db doc",
+   "zipName": "Cáo Trấn Trạch",
+   "byNameIds": [
+    343,
+    585
+   ]
+  },
+  {
+   "id": 95,
+   "reason": "no db doc",
+   "zipName": "Cất Nóc",
+   "byNameIds": [
+    344,
+    586
+   ]
+  },
+  {
+   "id": 96,
+   "reason": "no db doc",
+   "zipName": "Gia Tiên Nhập Trạch",
+   "byNameIds": [
+    345,
+    587
+   ]
+  },
+  {
+   "id": 97,
+   "reason": "no db doc",
+   "zipName": "Khởi Công Động Thổ",
+   "byNameIds": [
+    346,
+    588
+   ]
+  },
+  {
+   "id": 98,
+   "reason": "no db doc",
+   "zipName": "Mua Đất Âm",
+   "byNameIds": [
+    347,
+    589
+   ]
+  },
+  {
+   "id": 99,
+   "reason": "no db doc",
+   "zipName": "Phần Sài Trấn Trạch",
+   "byNameIds": [
+    348,
+    590
+   ]
+  }
+ ]
+}

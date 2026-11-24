@@ -1,0 +1,2364 @@
+[
+ {
+  "zipId": 9,
+  "name": "Gia Tiên",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 256,
+    "lang": "nom"
+   },
+   {
+    "id": 498,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 439,
+     "nomDb": 439,
+     "qnDb": 440
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 31,
+     "zipQnEmptyCells": 31,
+     "nomDbNomEmpty": 31,
+     "qnDbQnEmpty": 31
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 18,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 312,
+     "zip": " ",
+     "db": "TIÊN"
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 18,
+     "cellTypeDiffs": 4,
+     "compared": 439
+    }
+   },
+   "A2": {
+    "cells": {
+     "zip": 439,
+     "nomDb": 439,
+     "qnDb": 440
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 31,
+     "zipQnEmptyCells": 31,
+     "nomDbNomEmpty": 31,
+     "qnDbQnEmpty": 31
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 18,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 312,
+     "zip": " ",
+     "db": "TIÊN"
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 18,
+     "cellTypeDiffs": 4,
+     "compared": 439
+    }
+   },
+   "A3": {
+    "cells": {
+     "zip": 439,
+     "nomDb": 439,
+     "qnDb": 440
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 31,
+     "zipQnEmptyCells": 31,
+     "nomDbNomEmpty": 31,
+     "qnDbQnEmpty": 31
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 18,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 312,
+     "zip": " ",
+     "db": "TIÊN"
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 18,
+     "cellTypeDiffs": 4,
+     "compared": 439
+    }
+   },
+   "long": {
+    "cells": {
+     "zip": 439,
+     "nomDb": 439,
+     "qnDb": 440
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 31,
+     "zipQnEmptyCells": 31,
+     "nomDbNomEmpty": 31,
+     "qnDbQnEmpty": 31
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 18,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 312,
+     "zip": " ",
+     "db": "TIÊN"
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 18,
+     "cellTypeDiffs": 4,
+     "compared": 439
+    }
+   },
+   "super_long": {
+    "cells": {
+     "zip": 439,
+     "nomDb": 439,
+     "qnDb": 440
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 31,
+     "zipQnEmptyCells": 31,
+     "nomDbNomEmpty": 31,
+     "qnDbQnEmpty": 31
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 18,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 312,
+     "zip": " ",
+     "db": "TIÊN"
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 18,
+     "cellTypeDiffs": 4,
+     "compared": 439
+    }
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 82,
+  "name": "Khai Phương",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 331,
+    "lang": "nom"
+   },
+   {
+    "id": 573,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 457,
+     "nomDb": 457,
+     "qnDb": 457
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 457,
+     "nomDb": 457,
+     "qnDb": 457
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 457,
+     "nomDb": 457,
+     "qnDb": 457
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 457,
+     "nomDb": 457,
+     "qnDb": 457
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 457,
+     "nomDb": 457,
+     "qnDb": 457
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 83,
+  "name": "Phá Ngục",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 332,
+    "lang": "nom"
+   },
+   {
+    "id": 574,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 547,
+     "nomDb": 547,
+     "qnDb": 547
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 3,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 164,
+     "zip": "TỰU",
+     "db": " "
+    },
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 547,
+     "nomDb": 547,
+     "qnDb": 547
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 3,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 164,
+     "zip": "TỰU",
+     "db": " "
+    },
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 547,
+     "nomDb": 547,
+     "qnDb": 547
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 3,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 164,
+     "zip": "TỰU",
+     "db": " "
+    },
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 547,
+     "nomDb": 547,
+     "qnDb": 547
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 3,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 164,
+     "zip": "TỰU",
+     "db": " "
+    },
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 547,
+     "nomDb": 547,
+     "qnDb": 547
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 3,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 164,
+     "zip": "TỰU",
+     "db": " "
+    },
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 84,
+  "name": "Quan Xá",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 333,
+    "lang": "nom"
+   },
+   {
+    "id": 575,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 423,
+     "nomDb": 423,
+     "qnDb": 423
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 423,
+     "nomDb": 423,
+     "qnDb": 423
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 423,
+     "nomDb": 423,
+     "qnDb": 423
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 423,
+     "nomDb": 423,
+     "qnDb": 423
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 423,
+     "nomDb": 423,
+     "qnDb": 423
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 85,
+  "name": "Thỉnh Xá",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 334,
+    "lang": "nom"
+   },
+   {
+    "id": 576,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 548,
+     "nomDb": 548,
+     "qnDb": 548
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 548,
+     "nomDb": 548,
+     "qnDb": 548
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 548,
+     "nomDb": 548,
+     "qnDb": 548
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 548,
+     "nomDb": 548,
+     "qnDb": 548
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 548,
+     "nomDb": 548,
+     "qnDb": 548
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 86,
+  "name": "Tiểu Xá Thư",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 335,
+    "lang": "nom"
+   },
+   {
+    "id": 577,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 679,
+     "nomDb": 679,
+     "qnDb": 679
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 679,
+     "nomDb": 679,
+     "qnDb": 679
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 679,
+     "nomDb": 679,
+     "qnDb": 679
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 679,
+     "nomDb": 679,
+     "qnDb": 679
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 679,
+     "nomDb": 679,
+     "qnDb": 679
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 52,
+     "zipQnEmptyCells": 52,
+     "nomDbNomEmpty": 52,
+     "qnDbQnEmpty": 52
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 87,
+  "name": "Trạng Tam Phủ",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 336,
+    "lang": "nom"
+   },
+   {
+    "id": 578,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 895,
+     "nomDb": 895,
+     "qnDb": 895
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 46,
+     "zipQnEmptyCells": 46,
+     "nomDbNomEmpty": 46,
+     "qnDbQnEmpty": 46
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 895,
+     "nomDb": 895,
+     "qnDb": 895
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 46,
+     "zipQnEmptyCells": 46,
+     "nomDbNomEmpty": 46,
+     "qnDbQnEmpty": 46
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 895,
+     "nomDb": 895,
+     "qnDb": 895
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 46,
+     "zipQnEmptyCells": 46,
+     "nomDbNomEmpty": 46,
+     "qnDbQnEmpty": 46
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 895,
+     "nomDb": 895,
+     "qnDb": 895
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 46,
+     "zipQnEmptyCells": 46,
+     "nomDbNomEmpty": 46,
+     "qnDbQnEmpty": 46
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 895,
+     "nomDb": 895,
+     "qnDb": 895
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 46,
+     "zipQnEmptyCells": 46,
+     "nomDbNomEmpty": 46,
+     "qnDbQnEmpty": 46
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 88,
+  "name": "Điệp Tam Thế",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 337,
+    "lang": "nom"
+   },
+   {
+    "id": 579,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 463,
+     "nomDb": 463,
+     "qnDb": 463
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 58,
+     "zipQnEmptyCells": 58,
+     "nomDbNomEmpty": 58,
+     "qnDbQnEmpty": 58
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 463,
+     "nomDb": 463,
+     "qnDb": 463
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 58,
+     "zipQnEmptyCells": 58,
+     "nomDbNomEmpty": 58,
+     "qnDbQnEmpty": 58
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 463,
+     "nomDb": 463,
+     "qnDb": 463
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 58,
+     "zipQnEmptyCells": 58,
+     "nomDbNomEmpty": 58,
+     "qnDbQnEmpty": 58
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 463,
+     "nomDb": 463,
+     "qnDb": 463
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 58,
+     "zipQnEmptyCells": 58,
+     "nomDbNomEmpty": 58,
+     "qnDbQnEmpty": 58
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 463,
+     "nomDb": 463,
+     "qnDb": 463
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 58,
+     "zipQnEmptyCells": 58,
+     "nomDbNomEmpty": 58,
+     "qnDbQnEmpty": 58
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 89,
+  "name": "Bán Khoán",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 338,
+    "lang": "nom"
+   },
+   {
+    "id": 580,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 659,
+     "nomDb": 659,
+     "qnDb": 658
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 345,
+    "cellTypeDiffs": 36,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 5,
+     "zip": "PHỤC",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 98,
+     "cellTypeDiffs": 36,
+     "compared": 658
+    }
+   },
+   "A2": {
+    "cells": {
+     "zip": 659,
+     "nomDb": 659,
+     "qnDb": 658
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 345,
+    "cellTypeDiffs": 36,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 5,
+     "zip": "PHỤC",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 98,
+     "cellTypeDiffs": 36,
+     "compared": 658
+    }
+   },
+   "A3": {
+    "cells": {
+     "zip": 659,
+     "nomDb": 659,
+     "qnDb": 658
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 345,
+    "cellTypeDiffs": 36,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 5,
+     "zip": "PHỤC",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 98,
+     "cellTypeDiffs": 36,
+     "compared": 658
+    }
+   },
+   "long": {
+    "cells": {
+     "zip": 659,
+     "nomDb": 659,
+     "qnDb": 658
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 345,
+    "cellTypeDiffs": 36,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 5,
+     "zip": "PHỤC",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 98,
+     "cellTypeDiffs": 36,
+     "compared": 658
+    }
+   },
+   "super_long": {
+    "cells": {
+     "zip": 659,
+     "nomDb": 659,
+     "qnDb": 658
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 345,
+    "cellTypeDiffs": 36,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 5,
+     "zip": "PHỤC",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 98,
+     "cellTypeDiffs": 36,
+     "compared": 658
+    }
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 90,
+  "name": "Bản Khoán",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 339,
+    "lang": "nom"
+   },
+   {
+    "id": 581,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 606,
+     "nomDb": 606,
+     "qnDb": 605
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 49,
+     "zipQnEmptyCells": 49,
+     "nomDbNomEmpty": 49,
+     "qnDbQnEmpty": 49
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 293,
+    "cellTypeDiffs": 49,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 65,
+     "zip": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 94,
+     "cellTypeDiffs": 36,
+     "compared": 605
+    }
+   },
+   "A2": {
+    "cells": {
+     "zip": 606,
+     "nomDb": 606,
+     "qnDb": 605
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 49,
+     "zipQnEmptyCells": 49,
+     "nomDbNomEmpty": 49,
+     "qnDbQnEmpty": 49
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 293,
+    "cellTypeDiffs": 49,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 65,
+     "zip": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 94,
+     "cellTypeDiffs": 36,
+     "compared": 605
+    }
+   },
+   "A3": {
+    "cells": {
+     "zip": 606,
+     "nomDb": 606,
+     "qnDb": 605
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 49,
+     "zipQnEmptyCells": 49,
+     "nomDbNomEmpty": 49,
+     "qnDbQnEmpty": 49
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 293,
+    "cellTypeDiffs": 49,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 65,
+     "zip": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 94,
+     "cellTypeDiffs": 36,
+     "compared": 605
+    }
+   },
+   "long": {
+    "cells": {
+     "zip": 606,
+     "nomDb": 606,
+     "qnDb": 605
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 49,
+     "zipQnEmptyCells": 49,
+     "nomDbNomEmpty": 49,
+     "qnDbQnEmpty": 49
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 293,
+    "cellTypeDiffs": 49,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 65,
+     "zip": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 94,
+     "cellTypeDiffs": 36,
+     "compared": 605
+    }
+   },
+   "super_long": {
+    "cells": {
+     "zip": 606,
+     "nomDb": 606,
+     "qnDb": 605
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 49,
+     "zipQnEmptyCells": 49,
+     "nomDbNomEmpty": 49,
+     "qnDbQnEmpty": 49
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 293,
+    "cellTypeDiffs": 49,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 65,
+     "zip": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": -1,
+     "qnDiffs": 94,
+     "cellTypeDiffs": 36,
+     "compared": 605
+    }
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 91,
+  "name": "Chuộc Khoán",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 340,
+    "lang": "nom"
+   },
+   {
+    "id": 582,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 564,
+     "nomDb": 564,
+     "qnDb": 564
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 35,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 7,
+     "zip": " ",
+     "db": "TUÂN"
+    },
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 564,
+     "nomDb": 564,
+     "qnDb": 564
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 35,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 7,
+     "zip": " ",
+     "db": "TUÂN"
+    },
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 564,
+     "nomDb": 564,
+     "qnDb": 564
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 35,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 7,
+     "zip": " ",
+     "db": "TUÂN"
+    },
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 564,
+     "nomDb": 564,
+     "qnDb": 564
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 35,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 7,
+     "zip": " ",
+     "db": "TUÂN"
+    },
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 564,
+     "nomDb": 564,
+     "qnDb": 564
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 40,
+     "zipQnEmptyCells": 40,
+     "nomDbNomEmpty": 40,
+     "qnDbQnEmpty": 40
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 35,
+    "cellTypeDiffs": 4,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 7,
+     "zip": " ",
+     "db": "TUÂN"
+    },
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 92,
+  "name": "Khoán Nhà Trần",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 341,
+    "lang": "nom"
+   },
+   {
+    "id": 583,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 602,
+     "nomDb": 602,
+     "qnDb": 603
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 25,
+     "zipQnEmptyCells": 25,
+     "nomDbNomEmpty": 25,
+     "qnDbQnEmpty": 25
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 22,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 117,
+     "zip": "CUNG",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 22,
+     "cellTypeDiffs": 0,
+     "compared": 602
+    }
+   },
+   "A2": {
+    "cells": {
+     "zip": 602,
+     "nomDb": 602,
+     "qnDb": 603
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 25,
+     "zipQnEmptyCells": 25,
+     "nomDbNomEmpty": 25,
+     "qnDbQnEmpty": 25
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 22,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 117,
+     "zip": "CUNG",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 22,
+     "cellTypeDiffs": 0,
+     "compared": 602
+    }
+   },
+   "A3": {
+    "cells": {
+     "zip": 602,
+     "nomDb": 602,
+     "qnDb": 603
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 25,
+     "zipQnEmptyCells": 25,
+     "nomDbNomEmpty": 25,
+     "qnDbQnEmpty": 25
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 22,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 117,
+     "zip": "CUNG",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 22,
+     "cellTypeDiffs": 0,
+     "compared": 602
+    }
+   },
+   "long": {
+    "cells": {
+     "zip": 602,
+     "nomDb": 602,
+     "qnDb": 603
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 25,
+     "zipQnEmptyCells": 25,
+     "nomDbNomEmpty": 25,
+     "qnDbQnEmpty": 25
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 22,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 117,
+     "zip": "CUNG",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 22,
+     "cellTypeDiffs": 0,
+     "compared": 602
+    }
+   },
+   "super_long": {
+    "cells": {
+     "zip": 602,
+     "nomDb": 602,
+     "qnDb": 603
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 25,
+     "zipQnEmptyCells": 25,
+     "nomDbNomEmpty": 25,
+     "qnDbQnEmpty": 25
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 22,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": {
+     "i": 117,
+     "zip": "CUNG",
+     "db": " "
+    },
+    "bestAlign": {
+     "zipQnOffsetToDb": 0,
+     "qnDiffs": 22,
+     "cellTypeDiffs": 0,
+     "compared": 602
+    }
+   }
+  },
+  "verdict": "faces-differ-from-split-pair"
+ },
+ {
+  "zipId": 93,
+  "name": "An Tâm Tượng",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 342,
+    "lang": "nom"
+   },
+   {
+    "id": 584,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 487,
+     "nomDb": 487,
+     "qnDb": 487
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 487,
+     "nomDb": 487,
+     "qnDb": 487
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 487,
+     "nomDb": 487,
+     "qnDb": 487
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 487,
+     "nomDb": 487,
+     "qnDb": 487
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 487,
+     "nomDb": 487,
+     "qnDb": 487
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 94,
+  "name": "Cáo Trấn Trạch",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 343,
+    "lang": "nom"
+   },
+   {
+    "id": 585,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 299,
+     "nomDb": 299,
+     "qnDb": 299
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 299,
+     "nomDb": 299,
+     "qnDb": 299
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 299,
+     "nomDb": 299,
+     "qnDb": 299
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 299,
+     "nomDb": 299,
+     "qnDb": 299
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 299,
+     "nomDb": 299,
+     "qnDb": 299
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 7,
+     "zipQnEmptyCells": 7,
+     "nomDbNomEmpty": 7,
+     "qnDbQnEmpty": 7
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 95,
+  "name": "Cất Nóc",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 344,
+    "lang": "nom"
+   },
+   {
+    "id": 586,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 941,
+     "nomDb": 941,
+     "qnDb": 941
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 941,
+     "nomDb": 941,
+     "qnDb": 941
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 941,
+     "nomDb": 941,
+     "qnDb": 941
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 941,
+     "nomDb": 941,
+     "qnDb": 941
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 941,
+     "nomDb": 941,
+     "qnDb": 941
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 96,
+  "name": "Gia Tiên Nhập Trạch",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 345,
+    "lang": "nom"
+   },
+   {
+    "id": 587,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 533,
+     "nomDb": 533,
+     "qnDb": 533
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 533,
+     "nomDb": 533,
+     "qnDb": 533
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 533,
+     "nomDb": 533,
+     "qnDb": 533
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 533,
+     "nomDb": 533,
+     "qnDb": 533
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 533,
+     "nomDb": 533,
+     "qnDb": 533
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 97,
+  "name": "Khởi Công Động Thổ",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 346,
+    "lang": "nom"
+   },
+   {
+    "id": 588,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 717,
+     "nomDb": 717,
+     "qnDb": 717
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 28,
+     "zipQnEmptyCells": 28,
+     "nomDbNomEmpty": 28,
+     "qnDbQnEmpty": 28
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 717,
+     "nomDb": 717,
+     "qnDb": 717
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 28,
+     "zipQnEmptyCells": 28,
+     "nomDbNomEmpty": 28,
+     "qnDbQnEmpty": 28
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 717,
+     "nomDb": 717,
+     "qnDb": 717
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 28,
+     "zipQnEmptyCells": 28,
+     "nomDbNomEmpty": 28,
+     "qnDbQnEmpty": 28
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 717,
+     "nomDb": 717,
+     "qnDb": 717
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 28,
+     "zipQnEmptyCells": 28,
+     "nomDbNomEmpty": 28,
+     "qnDbQnEmpty": 28
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 717,
+     "nomDb": 717,
+     "qnDb": 717
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 28,
+     "zipQnEmptyCells": 28,
+     "nomDbNomEmpty": 28,
+     "qnDbQnEmpty": 28
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 98,
+  "name": "Mua Đất Âm",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 347,
+    "lang": "nom"
+   },
+   {
+    "id": 589,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 320,
+     "nomDb": 320,
+     "qnDb": 320
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 22,
+     "zipQnEmptyCells": 22,
+     "nomDbNomEmpty": 22,
+     "qnDbQnEmpty": 22
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 320,
+     "nomDb": 320,
+     "qnDb": 320
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 22,
+     "zipQnEmptyCells": 22,
+     "nomDbNomEmpty": 22,
+     "qnDbQnEmpty": 22
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 320,
+     "nomDb": 320,
+     "qnDb": 320
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 22,
+     "zipQnEmptyCells": 22,
+     "nomDbNomEmpty": 22,
+     "qnDbQnEmpty": 22
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 320,
+     "nomDb": 320,
+     "qnDb": 320
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 22,
+     "zipQnEmptyCells": 22,
+     "nomDbNomEmpty": 22,
+     "qnDbQnEmpty": 22
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 320,
+     "nomDb": 320,
+     "qnDb": 320
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 22,
+     "zipQnEmptyCells": 22,
+     "nomDbNomEmpty": 22,
+     "qnDbQnEmpty": 22
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ },
+ {
+  "zipId": 99,
+  "name": "Phần Sài Trấn Trạch",
+  "zipLang": "songngu",
+  "peers": [
+   {
+    "id": 348,
+    "lang": "nom"
+   },
+   {
+    "id": 590,
+    "lang": "qn"
+   }
+  ],
+  "papers": {
+   "A3s": {
+    "cells": {
+     "zip": 538,
+     "nomDb": 538,
+     "qnDb": 538
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A2": {
+    "cells": {
+     "zip": 538,
+     "nomDb": 538,
+     "qnDb": 538
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "A3": {
+    "cells": {
+     "zip": 538,
+     "nomDb": 538,
+     "qnDb": 538
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "long": {
+    "cells": {
+     "zip": 538,
+     "nomDb": 538,
+     "qnDb": 538
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   },
+   "super_long": {
+    "cells": {
+     "zip": 538,
+     "nomDb": 538,
+     "qnDb": 538
+    },
+    "zipFaceOnlyOmits": {
+     "zipNomEmptyCells": 19,
+     "zipQnEmptyCells": 19,
+     "nomDbNomEmpty": 19,
+     "qnDbQnEmpty": 19
+    },
+    "nomFaceDiffs": 0,
+    "qnFaceDiffs": 0,
+    "cellTypeDiffs": 0,
+    "firstNomDiff": null,
+    "firstQnDiff": null,
+    "bestAlign": null
+   }
+  },
+  "verdict": "faces-identical-to-split-pair"
+ }
+]
