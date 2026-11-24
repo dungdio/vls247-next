@@ -393,10 +393,10 @@ export function sao(doc) {
     } else if (obj) {
         try {
             const { qn } = obj;
-            const age = age(tinchu, true); // tuổi mụ
-            if (!age) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
+            const tuoiMu = age(tinchu, true); // tuổi mụ
+            if (!tuoiMu) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
             const gt = qn.toLowerCase();
-            const sao = common.tinhSao(age, isMale(gt));
+            const sao = common.tinhSao(tuoiMu, isMale(gt));
             return Promise.resolve(sao);
         } catch (error) {
             return Promise.reject(error);
@@ -416,10 +416,10 @@ export function vanHan(doc) {
     } else if (obj) {
         try {
             const { qn } = obj;
-            const age = age(tinchu, true); // tuổi mụ
-            if (!age) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
+            const tuoiMu = age(tinchu, true); // tuổi mụ
+            if (!tuoiMu) return Promise.resolve(null); // tín chủ không có thông tin ngày tháng năm sinh
             const gt = qn.toLowerCase();
-            const han = common.tinhVanHan(age, isMale(gt));
+            const han = common.tinhVanHan(tuoiMu, isMale(gt));
             return Promise.resolve(han);
         } catch (error) {
             return Promise.reject(error);

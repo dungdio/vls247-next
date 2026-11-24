@@ -1,26 +1,24 @@
 #!/usr/bin/env node
 /**
- * So REFERENCE (code gốc) với CANDIDATE (engine port của ta) ở mức L1/L2.
+ * So REFERENCE (code gốc, DB vls) với CANDIDATE (engine port, DB vls2) — phủ toàn bộ lòng sớ.
  *
- *   node scripts/audit/compare-html.mjs [--ref docs/audit/ref] [--cand docs/audit/cand]
- *   node scripts/audit/compare-html.mjs --self-test     # chứng minh bộ so bắt được sai lệch
+ *   node scripts/audit/compare-html.mjs                      # mọi id có checkpoint hai bên
+ *   node scripts/audit/compare-html.mjs --self-test          # chứng minh bộ so bắt được sai lệch
  *
- * Quy ước:
- *   - HTML giống từng byte  → L1 và L2 PASS (nội dung + cấu trúc/style tất định như nhau).
- *   - Khác  → tách token text (L1) và token tag+attr đã chuẩn hoá thứ tự (L2), báo vị trí
- *     khác đầu tiên + đếm toàn bộ. KHÔNG có ngưỡng "gần đúng": khác là FAIL, ghi rõ khác gì.
- *   - L3 (ảnh) / L4 (PDF) KHÔNG nằm ở đây — cần output app gốc chạy Chromium.
+ * Phân loại từng mẫu: PASS / FAIL / ERROR / TIMEOUT / NOT TESTED.
+ * FAIL → ghi docs/audit/fails/<id>.json (khác biệt đầu tiên + dữ liệu điều tra đầy đủ).
+ * Không có ngưỡng "gần đúng": khác byte là FAIL.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { FAMILY, SAMPLES } from './samples.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
-const arg = (name, dflt) => {
-    const i = argv.indexOf(`--${name}`);
-    return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt;
-};
+const arg = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+const refDir = path.resolve(repo, arg('ref', 'docs/audit/ref'));
+const candDir = path.resolve(repo, arg('cand', 'docs/audit/cand'));
+const outDir = path.resolve(repo, arg('out', 'docs/audit'));
+const failDir = path.join(outDir, 'fails');
 
 /** lshtml từ engine: string | array<string> | {html} | object */
 export function toPages(lshtml) {
@@ -33,12 +31,9 @@ export function toPages(lshtml) {
 
 const TOKEN = /<[^>]*>|[^<]+/g;
 const decode = s => s
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&');
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-/** Chuẩn hoá một tag: tên + attrs (thứ tự attr và thứ tự khai báo trong style được sắp lại). */
 function normTag(tag) {
     const body = tag.slice(1, -1).trim();
     if (!body) return '';
@@ -51,12 +46,10 @@ function normTag(tag) {
         const key = a[1].toLowerCase();
         let val = a[3] !== undefined ? a[3] : (a[4] !== undefined ? a[4] : a[5]);
         if (key === 'style') {
-            val = val.split(';').map(d => d.trim()).filter(Boolean)
-                .map(d => {
-                    const i = d.indexOf(':');
-                    return i < 0 ? d : `${d.slice(0, i).trim()}:${d.slice(i + 1).trim()}`;
-                })
-                .sort().join(';');
+            val = val.split(';').map(d => d.trim()).filter(Boolean).map(d => {
+                const i = d.indexOf(':');
+                return i < 0 ? d : `${d.slice(0, i).trim()}:${d.slice(i + 1).trim()}`;
+            }).sort().join(';');
         }
         attrs[key] = val;
     }
@@ -77,17 +70,10 @@ export function tokens(html) {
     return out;
 }
 
-const ctx = (s, i) => {
-    const from = Math.max(0, i - 40);
-    return `${from > 0 ? '…' : ''}${s.slice(from, i + 80).replace(/\s+/g, ' ')}…`;
-};
-
-/** So 2 chuỗi token: trả danh sách khác biệt (giới hạn `limit`) + tổng số. */
 export function diffTokens(a, b, limit = 8) {
     const diffs = [];
     let total = 0;
-    const n = Math.max(a.length, b.length);
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
         const x = a[i];
         const y = b[i];
         if (x && y && x.kind === y.kind && x.value === y.value) continue;
@@ -95,50 +81,46 @@ export function diffTokens(a, b, limit = 8) {
         if (diffs.length < limit) {
             diffs.push({
                 index: i,
-                ref: x ? `${x.kind}:${x.kind === 'text' ? x.value.slice(0, 120) : x.raw.slice(0, 160)}` : '(hết trang)',
-                cand: y ? `${y.kind}:${y.kind === 'text' ? y.value.slice(0, 120) : y.raw.slice(0, 160)}` : '(hết trang)',
-                refCtx: x ? ctx(x.kind === 'text' ? x.value : a.map(t => t.value).join(' '), 0) : '',
+                ref: x ? (x.kind === 'text' ? x.value.slice(0, 400) : String(x.raw).slice(0, 500)) : '(hết)',
+                cand: y ? (y.kind === 'text' ? y.value.slice(0, 400) : String(y.raw).slice(0, 500)) : '(hết)',
             });
         }
     }
     return { total, diffs, refLen: a.length, candLen: b.length };
 }
 
-/** So một mẫu: trả {verdict, detail, pages}. */
+/** So một mẫu với dữ liệu điều tra đầy đủ khi FAIL. */
 export function compareSample(refWorships, candWorships) {
     const refPages = refWorships.flatMap(w => toPages(w.lshtml));
     const candPages = candWorships.flatMap(w => toPages(w.lshtml));
     const detail = [];
+    const diffs = [];
     let verdict = 'PASS';
 
     if (refPages.length !== candPages.length) {
         verdict = 'FAIL';
         detail.push(`số trang: ref=${refPages.length} cand=${candPages.length}`);
     }
-    let pageRows = 0;
     let byteEqual = 0;
-    const diffs = [];
     for (let i = 0; i < Math.min(refPages.length, candPages.length); i += 1) {
-        pageRows += 1;
         if (refPages[i] === candPages[i]) { byteEqual += 1; continue; }
-        // L1: text thuần
-        const refText = tokens(refPages[i]).filter(t => t.kind === 'text').map(t => t.value);
-        const candText = tokens(candPages[i]).filter(t => t.kind === 'text').map(t => t.value);
-        const textDiff = diffTokens(refText.map(v => ({ kind: 'text', value: v })), candText.map(v => ({ kind: 'text', value: v })), 5);
-        // L2: cấu trúc + style/attr
-        const tagDiff = diffTokens(tokens(refPages[i]).filter(t => t.kind === 'tag'), tokens(candPages[i]).filter(t => t.kind === 'tag'), 5);
+        const refT = tokens(refPages[i]);
+        const candT = tokens(candPages[i]);
+        const textDiff = diffTokens(refT.filter(t => t.kind === 'text'), candT.filter(t => t.kind === 'text'), 10);
+        const tagDiff = diffTokens(refT.filter(t => t.kind === 'tag'), candT.filter(t => t.kind === 'tag'), 10);
         if (textDiff.total === 0 && tagDiff.total === 0) {
-            // khác byte nhưng token đã chuẩn hoá trùng nhau: chỉ là thứ tự attr/style, không đổi render
             detail.push(`trang ${i + 1}: khác byte do thứ tự attr/style, token chuẩn hoá trùng`);
             continue;
         }
-        const kind = textDiff.total > 0 ? 'L1 (nội dung)' : 'L2 (cấu trúc/style)';
         verdict = 'FAIL';
-        detail.push(`trang ${i + 1}: khác ${kind} — text tokens khác ${textDiff.total} (ref ${textDiff.refLen}/cand ${textDiff.candLen}), tag/attr khác ${tagDiff.total} (ref ${tagDiff.refLen}/cand ${tagDiff.candLen})`);
-        diffs.push({ page: i + 1, textDiff: textDiff.diffs, tagDiff: tagDiff.diffs });
+        detail.push(`trang ${i + 1}: khác ${textDiff.total > 0 ? 'L1 (nội dung)' : 'L2 (cấu trúc/style)'} — text ${textDiff.total} (${textDiff.refLen}/${textDiff.candLen}), tag/attr ${tagDiff.total} (${tagDiff.refLen}/${tagDiff.candLen})`);
+        diffs.push({
+            page: i + 1,
+            refBytes: refPages[i].length, candBytes: candPages[i].length,
+            textDiff, tagDiff,
+        });
     }
-    if (verdict === 'PASS' && pageRows > 0 && byteEqual === pageRows) detail.push(`giống từng byte (${pageRows} trang)`);
-    return { verdict, detail, pages: pageRows, byteEqual, diffs };
+    return { verdict, detail, pages: Math.max(refPages.length, candPages.length), byteEqual, diffs };
 }
 
 // ---------------------------------------------------------------- self-test
@@ -148,7 +130,6 @@ function selfTest() {
     const textChanged = '<div class="c" style="font-size:18px;margin-top:0px">Hà Bá Thuỷ Quan (sửa)</div><p>Chi năm cúng</p>';
     const styleChanged = '<div class="c" style="font-size:19px;margin-top:0px">Hà Bá Thuỷ Quan</div><p>Chi năm cúng</p>';
     const wrap = html => [{ lshtml: html }];
-
     const cases = [
         ['giống hệt', wrap(sample), wrap(sample), 'PASS'],
         ['chỉ đổi thứ tự attr/style', wrap(sample), wrap(reorder), 'PASS'],
@@ -162,48 +143,136 @@ function selfTest() {
         if (!ok) bad += 1;
         console.log(`${ok ? 'OK  ' : 'BAD '} self-test: ${name} → ${got} (mong đợi ${expect})`);
     }
-    console.log(bad === 0 ? '\nSELF-TEST OK — bộ so bắt được cả nội dung lẫn style, không bắt nhầm thứ tự attr.' : `\nSELF-TEST FAIL ${bad}/${cases.length}`);
+    console.log(bad === 0 ? '\nSELF-TEST OK' : `\nSELF-TEST FAIL ${bad}/${cases.length}`);
     process.exit(bad === 0 ? 0 : 1);
 }
-
 if (argv.includes('--self-test')) selfTest();
 
 // ---------------------------------------------------------------- run
-const refDir = path.resolve(repo, arg('ref', 'docs/audit/ref'));
-const candDir = path.resolve(repo, arg('cand', 'docs/audit/cand'));
-const outDir = path.resolve(repo, arg('out', 'docs/audit'));
-const ids = arg('ids', '')
-    ? arg('ids', '').split(',').map(s => Number(s.trim())).filter(Boolean)
-    : SAMPLES.map(s => s.id);
+const load = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
+const refCk = load(path.join(refDir, 'checkpoint.json'), { rows: {} });
+const candCk = load(path.join(candDir, 'checkpoint.json'), { rows: {} });
+const ids = [...new Set([...Object.keys(refCk.rows || {}), ...Object.keys(candCk.rows || {})].map(Number))].sort((a, b) => a - b);
 
+// metadata để báo coverage theo nhánh render (chỉ đọc)
+const uri = process.env.VLS_MONGO_URI || 'mongodb://127.0.0.1:7102/vls2';
+const meta = new Map();
+try {
+    const mongodb = (await import('mongodb')).default ?? (await import('mongodb'));
+const { MongoClient } = mongodb;
+    const cli = new MongoClient(uri, { useUnifiedTopology: true });
+    await cli.connect();
+    const cur = cli.db().collection('longsos').find({}, {
+        projection: { _id: 1, name: 1, lang: 1, kind: 1, placeholders: 1, cacBoSo: 1, seal: 1, 'template.A3s.cells': 1 },
+    });
+    for await (const d of cur) {
+        const cells = d.template && d.template.A3s && Array.isArray(d.template.A3s.cells) ? d.template.A3s.cells.length : null;
+        meta.set(Number(d._id), {
+            name: d.name, lang: d.lang, kind: d.kind,
+            cells, placeholders: Array.isArray(d.placeholders) ? d.placeholders.length : null,
+            boSo: Array.isArray(d.cacBoSo) ? d.cacBoSo.length : null,
+            sealFields: d.seal ? Object.keys(d.seal).length : null,
+        });
+    }
+    await cli.close();
+} catch (e) {
+    console.error(`(không đọc được metadata: ${e.message})`);
+}
+
+mkdirSync(failDir, { recursive: true });
 const rows = [];
+const counts = { PASS: 0, FAIL: 0, ERROR: 0, 'ERROR-PARITY': 0, TIMEOUT: 0, 'NOT TESTED': 0 };
+const started = Date.now();
+
 for (const id of ids) {
+    const m = meta.get(id) || {};
+    const rs = refCk.rows[id] || {};
+    const cs = candCk.rows[id] || {};
+    const base = {
+        id, name: m.name || rs.lsname || cs.lsname || null, lang: m.lang || null, kind: m.kind || null,
+        cellsA3s: m.cells ?? null, placeholders: m.placeholders ?? null, boSo: m.boSo ?? null, sealFields: m.sealFields ?? null,
+        render: { family: refCk.family, lang: 'template default', isPreview: false, cellsConfigRuntime: 'formatCellsCRT({}, lang)', paper: 'A3s (mặc định engine)' },
+    };
+
+    if (rs.status === 'ERROR' || cs.status === 'ERROR') {
+        const msg = (o) => {
+            const lines = String(o.error || '').split('\n').map(s => s.trim()).filter(Boolean);
+            const hit = lines.find(s => /^FAIL:\s*/.test(s)) || lines.find(s => /^[A-Za-z]*Error\b/.test(s));
+            return (hit || lines[0] || '').replace(/^FAIL:\s*/, '');
+        };
+        const same = rs.status === 'ERROR' && cs.status === 'ERROR' && msg(rs) === msg(cs);
+        const key = same ? 'ERROR-PARITY' : 'ERROR';
+        counts[key] += 1;
+        rows.push({
+            ...base, verdict: key,
+            detail: same
+                ? `cả hai bên cùng lỗi (thông điệp trùng byte): ${msg(rs).slice(0, 220)}`
+                : [`ref=${rs.status || '-'}${rs.error ? `: ${msg(rs).slice(0, 200)}` : ''}`, `cand=${cs.status || '-'}${cs.error ? `: ${msg(cs).slice(0, 200)}` : ''}`].join(' | '),
+        });
+        if (!same) writeFileSync(path.join(failDir, `${id}.json`), JSON.stringify({ id, meta: m, render: base.render, ref: rs, cand: cs }, null, 2), 'utf8');
+        continue;
+    }
+    if (rs.status === 'TIMEOUT' || cs.status === 'TIMEOUT') {
+        counts.TIMEOUT += 1;
+        rows.push({ ...base, verdict: 'TIMEOUT', detail: `ref=${rs.status || '-'} cand=${cs.status || '-'}` });
+        continue;
+    }
     const rf = path.join(refDir, `${id}.json`);
     const cf = path.join(candDir, `${id}.json`);
     if (!existsSync(rf) || !existsSync(cf)) {
-        rows.push({ id, verdict: 'UNVERIFIED', detail: [!existsSync(rf) ? `thiếu reference ${path.relative(repo, rf)}` : '', !existsSync(cf) ? `thiếu candidate ${path.relative(repo, cf)}` : ''].filter(Boolean).join('; ') });
-        console.log(`UNVERIFIED ${id} — thiếu file`);
+        counts['NOT TESTED'] += 1;
+        rows.push({ ...base, verdict: 'NOT TESTED', detail: `thiếu ${!existsSync(rf) ? 'ref' : ''}${!existsSync(rf) && !existsSync(cf) ? '+' : ''}${!existsSync(cf) ? 'cand' : ''}` });
         continue;
     }
     const ref = JSON.parse(readFileSync(rf, 'utf8'));
     const cand = JSON.parse(readFileSync(cf, 'utf8'));
     const cmp = compareSample(ref.result.worships, cand.result.worships);
-    rows.push({ id, family: FAMILY, ...cmp, lsname: { ref: ref.report.lsname, cand: cand.report.lsname } });
-    console.log(`${cmp.verdict} ${id} — ${cmp.detail.join(' | ')}`);
-    for (const d of cmp.diffs.slice(0, 2)) {
-        for (const t of d.textDiff.slice(0, 2)) console.log(`    L1 trang ${d.page} #${t.index} ref=${t.ref} cand=${t.cand}`);
-        for (const t of d.tagDiff.slice(0, 2)) console.log(`    L2 trang ${d.page} #${t.index} ref=${t.ref} cand=${t.cand}`);
+    const shaEq = ref.report.outSha256 === cand.report.outSha256;
+    let verdict = cmp.verdict;
+    if (verdict === 'PASS' && !shaEq) verdict = 'FAIL';
+    counts[verdict] += 1;
+    const row = {
+        ...base, verdict, shaEqual: shaEq,
+        shaRef: ref.report.outSha256, shaCand: cand.report.outSha256,
+        worships: ref.report.worshipCount, pages: cmp.pages, byteEqualPages: cmp.byteEqual,
+        htmlLength: ref.report.htmlLength, detail: cmp.detail.join(' | '),
+    };
+    rows.push(row);
+    if (verdict === 'FAIL') {
+        writeFileSync(path.join(failDir, `${id}.json`), JSON.stringify({
+            id, meta: m, render: base.render,
+            ref: { report: ref.report, worships: ref.result.worships.length },
+            cand: { report: cand.report, worships: cand.result.worships.length },
+            shaEqual: shaEq, detail: cmp.detail, diffs: cmp.diffs,
+        }, null, 2), 'utf8');
     }
 }
 
-mkdirSync(outDir, { recursive: true });
+const bucket = (v) => (v == null ? 'n/a' : v < 300 ? '<300' : v < 500 ? '300-499' : v < 700 ? '500-699' : '700+');
+const coverage = {};
+for (const r of rows) {
+    const keys = [
+        `lang=${r.lang}`, `kind=${r.kind}`, `cells=${bucket(r.cellsA3s)}`,
+        `placeholders=${r.placeholders == null ? 'n/a' : r.placeholders > 20 ? '>20' : r.placeholders >= 11 ? '11-20' : '<=10'}`,
+        `boSo=${r.boSo}`, `seal=${r.sealFields}`,
+    ];
+    for (const k of keys) {
+        coverage[k] = coverage[k] || { total: 0, PASS: 0, other: 0 };
+        coverage[k].total += 1;
+        if (r.verdict === 'PASS') coverage[k].PASS += 1; else coverage[k].other += 1;
+    }
+}
+
 const summary = {
     generatedAt: new Date().toISOString(),
-    levels: 'L1 = nội dung text; L2 = cấu trúc/thứ tự tag + attr + style; L3/L4 = xem REFERENCE-METHOD.md (chưa có reference)',
-    refDir: path.relative(repo, refDir), candDir: path.relative(repo, candDir),
-    rows,
+    levels: 'L1 = nội dung text; L2 = thứ tự/số ô + tag + class/style; so byte + sha256 của toàn bộ worships',
+    reference: { source: 'code gốc (tools/golden/golden-make.js)', uri: refCk.uri, family: refCk.family, fonts: refCk.fonts },
+    candidate: { source: 'packages/engine', uri: candCk.uri, family: candCk.family, fonts: candCk.fonts },
+    counts, total: rows.length, elapsedSec: Math.round((Date.now() - started) / 1000),
+    coverage, rows,
 };
-writeFileSync(path.join(outDir, 'compare-l1l2.json'), JSON.stringify(summary, null, 2), 'utf8');
-const fail = rows.filter(r => r.verdict !== 'PASS').length;
-console.log(`\nKẾT QUẢ: ${rows.length - fail}/${rows.length} PASS → ${path.relative(repo, path.join(outDir, 'compare-l1l2.json'))}`);
-process.exit(fail === 0 ? 0 : 1);
+writeFileSync(path.join(outDir, 'compare-full.json'), JSON.stringify(summary, null, 1), 'utf8');
+
+console.log(`\nTỔNG ${rows.length} · PASS=${counts.PASS} FAIL=${counts.FAIL} ERROR=${counts.ERROR} ERROR-PARITY=${counts['ERROR-PARITY']} TIMEOUT=${counts.TIMEOUT} NOT TESTED=${counts['NOT TESTED']}`);
+for (const r of rows.filter(r => r.verdict !== 'PASS').slice(0, 20)) console.log(`  ${r.verdict} ${r.id} ${r.name || ''} — ${r.detail}`);
+process.exit(counts.FAIL + counts.ERROR + counts.TIMEOUT + counts['NOT TESTED'] > 0 ? 1 : 0);

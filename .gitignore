@@ -20,3 +20,8 @@ packages/engine/vendor/**/node_modules/
 !/docs/audit/ref/manifest.json
 /docs/audit/cand/*
 !/docs/audit/cand/manifest.json
+# các lượt capture khác (cold/warm/DB gốc) — sinh lại được, không commit HTML
+/docs/audit/cand-*/*
+/docs/audit/cand2/*
+/docs/audit/ref-warm/*
+/docs/audit/probe-*/*
