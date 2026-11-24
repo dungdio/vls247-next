@@ -1,0 +1,188 @@
+{
+  "generatedAt": "2026-11-24T18:24:02.883Z",
+  "levels": "L1 = nội dung text; L2 = cấu trúc/thứ tự tag + attr + style; L3/L4 = xem REFERENCE-METHOD.md (chưa có reference)",
+  "refDir": "docs\\audit\\ref",
+  "candDir": "docs\\audit\\cand",
+  "rows": [
+    {
+      "id": 22,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Trừ Tịch",
+        "cand": "Trừ Tịch"
+      }
+    },
+    {
+      "id": 512,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Trừ Tịch",
+        "cand": "Trừ Tịch"
+      }
+    },
+    {
+      "id": 270,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Trừ Tịch",
+        "cand": "Trừ Tịch"
+      }
+    },
+    {
+      "id": 119,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Tấu Âm Độ Âm 6",
+        "cand": "Tấu Âm Độ Âm 6"
+      }
+    },
+    {
+      "id": 8,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Gia Tiên Âm",
+        "cand": "Gia Tiên Âm"
+      }
+    },
+    {
+      "id": 1,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Hà Bá Thủy Quan",
+        "cand": "Hà Bá Thủy Quan"
+      }
+    },
+    {
+      "id": 601,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Biểu Tấu 4",
+        "cand": "Biểu Tấu 4"
+      }
+    },
+    {
+      "id": 565,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Minh Dương Thục Án",
+        "cand": "Minh Dương Thục Án"
+      }
+    },
+    {
+      "id": 743,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Vu Lan 2",
+        "cand": "Vu Lan 2"
+      }
+    },
+    {
+      "id": 732,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Cầu Công Danh",
+        "cand": "Cầu Công Danh"
+      }
+    },
+    {
+      "id": 102,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Sắc Thổ Thần",
+        "cand": "Sắc Thổ Thần"
+      }
+    },
+    {
+      "id": 245,
+      "family": "5e77f928cbd52004309293d1",
+      "verdict": "PASS",
+      "detail": [
+        "giống từng byte (1 trang)"
+      ],
+      "pages": 1,
+      "byteEqual": 1,
+      "diffs": [],
+      "lsname": {
+        "ref": "Cầu Bán Đất",
+        "cand": "Cầu Bán Đất"
+      }
+    }
+  ]
+}

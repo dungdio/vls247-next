@@ -13,3 +13,10 @@ packages/engine/vendor/**/node_modules/
 .env
 *.log
 /analysis/
+
+# Artifact thô của đối chiếu L1/L2 (sinh lại bằng scripts/audit/capture-*.mjs);
+# chỉ commit manifest + kết quả so, không commit HTML hàng chục MB.
+/docs/audit/ref/*
+!/docs/audit/ref/manifest.json
+/docs/audit/cand/*
+!/docs/audit/cand/manifest.json
