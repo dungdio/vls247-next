@@ -22,6 +22,15 @@ const DEFAULT_TENANT = process.env.VLS_DEFAULT_TENANT || 'legacy';
 // Mặc định: mỗi tài khoản tự đăng ký = 1 tenant riêng ("mỗi thầy 1 dữ liệu riêng").
 // VLS_SINGLE_TENANT=true thì mọi tài khoản dùng chung DEFAULT_TENANT (chế độ 1 thầy / dữ liệu migrate sẵn).
 const SINGLE_TENANT = process.env.VLS_SINGLE_TENANT === 'true';
+// UAT mở ra Internet: chỉ email trong danh sách mới đăng ký/đăng nhập được.
+// Rỗng = không giới hạn (dùng cho dev/LAN). Đặt qua VLS_ALLOWED_EMAILS="a@x,b@y".
+const ALLOWED_EMAILS = new Set(
+    String(process.env.VLS_ALLOWED_EMAILS || '')
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+);
+const emailAllowed = (email) => ALLOWED_EMAILS.size === 0 || ALLOWED_EMAILS.has(email);
 const LIMIT_DEFAULT = 20;
 const LIMIT_MAX = 100;
 
@@ -76,6 +85,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
 
     app.post('/v1/auth/register', { schema: { body: credsSchema } }, async (req, reply) => {
         const email = String(req.body.email).trim().toLowerCase();
+        if (!emailAllowed(email)) return fail(reply, 403, 'EMAIL_NOT_ALLOWED', 'Email này không nằm trong danh sách được phép truy cập');
         const exists = await users.findOne({ email });
         if (exists) return fail(reply, 409, 'EMAIL_TAKEN', 'Email đã được dùng');
         const doc = {
@@ -93,6 +103,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
 
     app.post('/v1/auth/login', { schema: { body: credsSchema } }, async (req, reply) => {
         const email = String(req.body.email).trim().toLowerCase();
+        if (!emailAllowed(email)) return fail(reply, 403, 'EMAIL_NOT_ALLOWED', 'Email này không nằm trong danh sách được phép truy cập');
         const user = await users.findOne({ email });
         const ok = user && await verifyPassword(req.body.password, user.passwordHash);
         if (!ok) return fail(reply, 401, 'BAD_CREDENTIALS', 'Sai email hoặc mật khẩu');
