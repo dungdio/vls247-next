@@ -1,0 +1,59 @@
+{
+  "cmd": "w1",
+  "base": "http://127.0.0.1:3100",
+  "account": "uat@vlso247.test",
+  "startedAt": "2026-11-24T03:38:30.470Z",
+  "steps": [
+    {
+      "name": "server sẵn sàng",
+      "ms": 97,
+      "note": "{\"ok\":true,\"engine\":true,\"db\":\"vls2\"}"
+    },
+    {
+      "name": "tài khoản thử",
+      "ms": 168,
+      "note": "tài khoản đã có, dùng lại"
+    },
+    {
+      "name": "đăng nhập",
+      "ms": 2035,
+      "note": "vào được danh sách hộ"
+    },
+    {
+      "name": "tạo hộ",
+      "ms": 2721,
+      "note": "Hộ UAT01"
+    },
+    {
+      "name": "thêm tín chủ",
+      "ms": 3415,
+      "note": "Văn Nghiệm Thu Trần, 1950, là chủ hộ"
+    },
+    {
+      "name": "thêm địa chỉ",
+      "ms": 3764,
+      "note": "Xã Nghiệm Thu / Thôn UAT01"
+    },
+    {
+      "name": "tải lại trang",
+      "ms": 4090,
+      "note": "tín chủ còn sau reload"
+    },
+    {
+      "name": "kiểm tra bố cục 390px",
+      "ms": 4187,
+      "note": "không tràn ngang"
+    }
+  ],
+  "issues": [],
+  "shots": [
+    "C:\\Users\\THHTP\\vls247-next\\docs\\uat\\UAT01-w1-01-danh-sach-ho.png",
+    "C:\\Users\\THHTP\\vls247-next\\docs\\uat\\UAT01-w1-02-ho-moi.png",
+    "C:\\Users\\THHTP\\vls247-next\\docs\\uat\\UAT01-w1-03-tin-chu.png",
+    "C:\\Users\\THHTP\\vls247-next\\docs\\uat\\UAT01-w1-04-dia-chi.png",
+    "C:\\Users\\THHTP\\vls247-next\\docs\\uat\\UAT01-w1-05-sau-reload.png"
+  ],
+  "consoleNoise": [],
+  "ms": 4449,
+  "ok": true
+}

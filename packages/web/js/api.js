@@ -176,12 +176,18 @@ export const households = {
     create: (body) => api('/v1/households', { method: 'POST', body }),
     update: (id, body) => api(`/v1/households/${id}`, { method: 'PATCH', body }),
     remove: (id) => api(`/v1/households/${id}`, { method: 'DELETE' }),
-    persons: (id) => api(`/v1/households/${id}/persons`),
+    persons: (id, { astro = false } = {}) => api(`/v1/households/${id}/persons${astro ? '?astro=1' : ''}`),
     addPerson: (id, body) => api(`/v1/households/${id}/persons`, { method: 'POST', body }),
     addresses: (id) => api(`/v1/households/${id}/addresses`),
     addAddress: (id, body) => api(`/v1/households/${id}/addresses`, { method: 'POST', body }),
     ceremony: (id) => api(`/v1/households/${id}/ceremony`),
     saveCeremony: (id, body) => api(`/v1/households/${id}/ceremony`, { method: 'PUT', body }),
+    common: (id) => api(`/v1/households/${id}/common`),
+    saveCommon: (id, body) => api(`/v1/households/${id}/common`, { method: 'PUT', body }),
+    chinhTien: (id) => api(`/v1/households/${id}/chinh-tien`),
+    addChinhTien: (id, body) => api(`/v1/households/${id}/chinh-tien`, { method: 'POST', body }),
+    giaTien: (id) => api(`/v1/households/${id}/gia-tien`),
+    addGiaTien: (id, body) => api(`/v1/households/${id}/gia-tien`, { method: 'POST', body }),
     cells: (id, templateId) => api(`/v1/households/${id}/templates/${templateId}/cells`),
     override: (id, templateId) => api(`/v1/households/${id}/overrides/${templateId}`),
     saveOverride: (id, templateId, body) =>
@@ -194,6 +200,16 @@ export const persons = {
     update: (id, body) => api(`/v1/persons/${id}`, { method: 'PATCH', body }),
     remove: (id, { rev = 0, force = false } = {}) =>
         api(`/v1/persons/${id}?rev=${rev}${force ? '&force=true' : ''}`, { method: 'DELETE' }),
+};
+
+/** hai loại "người đã mất" — route đều nằm dưới hộ để tenant lấy từ token */
+export const rites = {
+    updateChinhTien: (hhId, id, body) => api(`/v1/households/${hhId}/chinh-tien/${id}`, { method: 'PATCH', body }),
+    removeChinhTien: (hhId, id, { rev = 0, force = false } = {}) =>
+        api(`/v1/households/${hhId}/chinh-tien/${id}?rev=${rev}${force ? '&force=true' : ''}`, { method: 'DELETE' }),
+    updateGiaTien: (hhId, id, body) => api(`/v1/households/${hhId}/gia-tien/${id}`, { method: 'PATCH', body }),
+    removeGiaTien: (hhId, id, { rev = 0, force = false } = {}) =>
+        api(`/v1/households/${hhId}/gia-tien/${id}?rev=${rev}${force ? '&force=true' : ''}`, { method: 'DELETE' }),
 };
 
 export const addresses = {

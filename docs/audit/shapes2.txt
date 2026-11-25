@@ -1,0 +1,91 @@
+﻿=== keys chinhtiens ===
+{"__v":58,"_id":58,"active":58,"anTang":58,"anTangText":18,"cacKinhTriTung":58,"cacTienMa":58,"createdAt":58,"dayOfDeath":28,"gender":54,"hoGiaDinh":58,"hourOfDeath":58,"latestModified":58,"monthOfDeath":29,"nguoiDungCung":55,"properName":58,"tuanCung":58,"xungHo":58,"yearOfBirth":58,"yearOfDeath":58}
+=== keys giatiens ===
+{"__v":1891,"_id":1891,"active":1891,"anTang":1891,"anTangText":1,"cacKinhTriTung":1891,"cacTienMa":1891,"createdAt":1891,"dateOfDeath":170,"hoGiaDinh":1886,"latestModified":1891,"printable":1891,"properName":1891,"xungHo":191}
+=== giatiens sample ===
+{
+ "_id": "5b46c9ed668db5236cb90512",
+ "printable": true,
+ "anTang": [
+  {
+   "flipFlags": false,
+   "dvhc": "nghĩa trang",
+   "diaChi": "đồng cốc"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "thị trấn",
+   "diaChi": "trâu quỳ"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "quận",
+   "diaChi": "gia lâm"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "thành phố",
+   "diaChi": "hà nội"
+  }
+ ],
+ "active": true,
+ "hoGiaDinh": "5b3af66742b781086ceaa0b6",
+ "xungHo": "5c32f73c88a0963b78b5000e",
+ "properName": {
+  "surname": "Dương",
+  "midname": "Bá",
+  "lastname": "Dự"
+ },
+ "dateOfDeath": "20-08-2012",
+ "cacTienMa": [],
+ "cacKinhTriTung": [],
+ "createdAt": "2018-07-12T03:24:29.742Z",
+ "latestModified": "2019-01-14T06:42:10.139Z",
+ "__v": 0
+}
+=== chinhtiens sample ===
+{
+ "_id": "5b3af66742b781086ceaa0ba",
+ "anTang": [
+  "5b4578d941d0941de05fd935",
+  "5b4578be41d0941de05faaae"
+ ],
+ "active": true,
+ "hoGiaDinh": "5b3af66742b781086ceaa0b6",
+ "tuanCung": "5b4578ad41d0941de05f9634",
+ "properName": {
+  "surname": "Lê",
+  "midname": "Kim",
+  "lastname": "Linh"
+ },
+ "yearOfBirth": 1964,
+ "yearOfDeath": 2015,
+ "hourOfDeath": "mão",
+ "cacTienMa": [],
+ "cacKinhTriTung": [],
+ "createdAt": "2018-07-03T04:07:03.272Z",
+ "latestModified": "2018-07-12T03:59:23.504Z",
+ "__v": 0,
+ "xungHo": "5b4578b341d0941de05f9d55",
+ "nguoiDungCung": "5b4578ad41d0941de05f95eb"
+}
+=== khachhangs tienMaChung ===
+{
+ "_id": "5e789e1e3b4f9315c04138ec",
+ "tienMaChung": [
+  {
+   "amount": 2,
+   "tenMa": "5c32f73c88a0963b78b5013b",
+   "donviMa": "5c32f76588a0963b78b5849c"
+  }
+ ],
+ "kinhChung": [
+  {
+   "amount": 2,
+   "kinhTriTung": "5c32f76188a0963b78b57969"
+  }
+ ],
+ "hoCung": "Trịnh"
+}
+=== BaseDict kinds ===
+[{"_id":"NomDict","n":29728},{"_id":"DiaChi","n":7727},{"_id":"HoTen","n":2769},{"_id":"XungHo","n":279},{"_id":"NgachSo","n":145},{"_id":"NoiCung","n":104},{"_id":"DonViHanhChinh","n":97},{"_id":"TenMa","n":70},{"_id":"KimDongNgocNu","n":60},{"_id":"TaoQuanBacDauChuMenhTinhQuan","n":60},{"_id":"TaoQuanBanMenh","n":60},{"_id":"TaoQuanChau","n":60},{"_id":"TaoQuanKinh","n":60},{"_id":"TaoQuanNguyenThanNam","n":60},{"_id":"TaoQuanQuanTrongCoi","n":60},{"_id":"TaoQuanOthers","n":60},{"_id":"TaoQuanKho","n":60},{"_id":"TaoQuanNguyenThanNu","n":60},{"_id":"TaoQuanTien","n":60},{"_id":"TaoQuanTrungThienTinhChua","n":60},{"_id":"TaoQuanQuoc","n":60},{"_id":"TaoQuanQuanCaiBanMenh","n":60},{"_id":"NguoiDungCung","n":18},{"_id":"TuanCung","n":18},{"_id":"HanhBinh","n":12},{"_id":"NamTao","n":12},{"_id":"NamThuongThanh","n":12},{"_id":"NuThienTao","n":12},{"_id":"PhatTru","n":12},{"_id":"SuGiaCongTao","n":12},{"_id":"TaoPhanQuan","n":12},{"_id":"HanhKhien","n":12},{"_id":"BacDau","n":12},{"_id":"DonViMa","n":9},{"_id":"Sao","n":9},{"_id":"CungMenh","n":8},{"_id":"VanHan","n":8},{"_id":"KinhTriTung","n":7},{"_id":"GioiTinh","n":4},{"_id":"PhapDanhThayCung","n":4},{"_id":"YNghe","n":3}]

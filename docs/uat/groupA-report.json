@@ -1,0 +1,59 @@
+{
+  "url": "http://127.0.0.1:3110",
+  "steps": [
+    {
+      "name": "login",
+      "ok": true
+    },
+    {
+      "name": "household",
+      "id": "6b071141e7a2f75b30d81f66"
+    },
+    {
+      "name": "person",
+      "status": 201,
+      "gender": "5c32f76588a0963b78b58491"
+    },
+    {
+      "name": "astro-row",
+      "rowText": "Trần Văn Nghiệm\n          chủ hộ\n          \n        \n        hoh · sinh 1/1/1968\n        tuổi 59 · sao Thái dương · hạn Thiên la · bát quái Khôn\n      \n      Sửa\n      Xoá",
+      "hasAstro": true
+    },
+    {
+      "name": "common-save",
+      "errShown": false,
+      "saved": true,
+      "value": {
+        "amount": 2,
+        "tenMaId": "5c32f73c88a0963b78b50129",
+        "donviMaId": "5c32f76588a0963b78b5849b"
+      }
+    },
+    {
+      "name": "chinh-tien-add",
+      "total": 1,
+      "first": {
+        "surname": "Trần",
+        "midname": "Văn",
+        "lastname": "Chính Tiến"
+      }
+    },
+    {
+      "name": "gia-tien-add",
+      "badDateBlocked": true,
+      "total": 1,
+      "dateOfDeath": "20-08-2012"
+    },
+    {
+      "name": "layout",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "small": []
+    },
+    {
+      "name": "cleanup",
+      "status": 200
+    }
+  ],
+  "errors": []
+}

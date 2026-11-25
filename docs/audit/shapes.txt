@@ -1,0 +1,129 @@
+﻿=== households ===
+{
+ "_id": "5e77f928cbd52004309293d1",
+ "tenantId": "legacy",
+ "legacyId": "5e77f928cbd52004309293d1",
+ "name": "Trần",
+ "address": "1  tiểu khu 10, nông trường rạng đông, Nghĩa Hưng, Nam Định",
+ "groupIds": [
+  "652e4d59b0e5b003608b09ed"
+ ],
+ "active": false,
+ "personCount": 8,
+ "legacy": {
+  "giaQuyen": [
+   "5e77f95dcbd52004309293d2",
+   "5e77f9bfcbd52004309293d3",
+   "5e77f9e5cbd52004309293d4",
+   "5e77fa0bcbd52004309293d5",
+   "5e77fa31cbd52004309293d6",
+   "5e77fa78cbd52004309293d7",
+   "5e77fa87cbd52004309293d8",
+   "68a2a32e4b75574f30d50b5c"
+  ],
+  "tienMaChung": [],
+  "kinhChung": [],
+  "cacDiaChiCung": [
+   "5e77faf3cbd52004309293d9"
+  ],
+  "cacThongtinCung": [
+   "5e77fba1cbd52004309293da"
+  ],
+  "cacChinhTien": [],
+  "cacGiaTien": []
+ },
+ "createdAt": "2020-03-22T23:47:52.526Z",
+ "updatedAt": "2026-01-21T11:56:22.316Z",
+ "domainVersion": 1
+}
+count=359
+=== thongtincungs ===
+{
+ "_id": "5b3af66742b781086ceaa0b9",
+ "ngayCungAL": {
+  "d": "2",
+  "m": "12",
+  "y": "2026"
+ },
+ "cacNgachSo": [
+  "5c32f76188a0963b78b5792b"
+ ],
+ "active": true,
+ "hoGiaDinh": "5b3af66742b781086ceaa0b6",
+ "gioCung": "thìn",
+ "createdAt": "2018-07-03T04:07:03.269Z",
+ "latestModified": "2026-07-05T00:28:19.705Z",
+ "__v": 0,
+ "tuanCung": "5b4578ad41d0941de05f964e",
+ "noiCung": "5c7f985239476614b484d98d"
+}
+count=1135
+=== chinhtiens ===
+{
+ "_id": "5b3af66742b781086ceaa0ba",
+ "anTang": [
+  "5b4578d941d0941de05fd935",
+  "5b4578be41d0941de05faaae"
+ ],
+ "active": true,
+ "hoGiaDinh": "5b3af66742b781086ceaa0b6",
+ "tuanCung": "5b4578ad41d0941de05f9634",
+ "properName": {
+  "surname": "Lê",
+  "midname": "Kim",
+  "lastname": "Linh"
+ },
+ "yearOfBirth": 1964,
+ "yearOfDeath": 2015,
+ "hourOfDeath": "mão",
+ "cacTienMa": [],
+ "cacKinhTriTung": [],
+ "createdAt": "2018-07-03T04:07:03.272Z",
+ "latestModified": "2018-07-12T03:59:23.504Z",
+ "__v": 0,
+ "xungHo": "5b4578b341d0941de05f9d55",
+ "nguoiDungCung": "5b4578ad41d0941de05f95eb"
+}
+count=58
+=== giatiens ===
+{
+ "_id": "5b46c9ed668db5236cb90512",
+ "printable": true,
+ "anTang": [
+  {
+   "flipFlags": false,
+   "dvhc": "nghĩa trang",
+   "diaChi": "đồng cốc"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "thị trấn",
+   "diaChi": "trâu quỳ"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "quận",
+   "diaChi": "gia lâm"
+  },
+  {
+   "flipFlags": false,
+   "dvhc": "thành phố",
+   "diaChi": "hà nội"
+  }
+ ],
+ "active": true,
+ "hoGiaDinh": "5b3af66742b781086ceaa0b6",
+ "xungHo": "5c32f73c88a0963b78b5000e",
+ "properName": {
+  "surname": "Dương",
+  "midname": "Bá",
+  "lastname": "Dự"
+ },
+ "dateOfDeath": "20-08-2012",
+ "cacTienMa": [],
+ "cacKinhTriTung": [],
+ "createdAt": "2018-07-12T03:24:29.742Z",
+ "latestModified": "2019-01-14T06:42:10.139Z",
+ "__v": 0
+}
+count=1891

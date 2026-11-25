@@ -341,12 +341,12 @@ export function translateNamChuoc(doc, lang = 'nom') {
         throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
     }
     const tinchu = doc;
-    const namChuoc = namChuoc(tinchu);
-    if (namChuoc) {
-        const canchi = common.canChiOfYear(namChuoc);
+    const tuoiChuoc = namChuoc(tinchu);
+    if (tuoiChuoc) {
+        const canchi = common.canChiOfYear(tuoiChuoc);
         const canchiNom = Translator.instance.translateCanChi(canchi);
         return Promise.resolve({
-            qn: canchi, nom: canchiNom, name: namChuoc,
+            qn: canchi, nom: canchiNom, name: tuoiChuoc,
         });
     }
     return Promise.resolve(undefined);

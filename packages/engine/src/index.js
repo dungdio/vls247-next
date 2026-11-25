@@ -15,6 +15,7 @@
 import renderLongso, { formatCellsCRT } from '../vendor/server/utils/renderls';
 import Translator from '../vendor/server/translator/general';
 import Engine from '../vendor/server/vlstpl_engine/engine';
+import { sao as tinhSao, vanHan as tinhVanHan, cungMenh as tinhCungMenh, age as tinhTuoi } from '../vendor/server/data/methods/TinChu';
 import { setAccess, getAccess, ACCESS_KEYS } from '../vendor/server/data/access';
 import { setLoaders } from '../vendor/server/data/loaders';
 import { snapshotLoaders } from './snapshot/record';
@@ -129,6 +130,24 @@ export const inspectCells = async ({ longsoId, familyId, lang = 'songngu', isPre
 };
 
 /**
+ * Sao / hạn / bát quái của một tín chủ.
+ *
+ * Dùng đúng ba hàm mà bản sớ dùng (`data/methods/TinChu.js`) nên số hiển thị trên UI
+ * luôn khớp với số engine đưa vào sớ — không viết lại công thức ở tầng API.
+ * Trả `null` khi thiếu giới tính / ngày sinh (engine cũng bỏ trống trong trường hợp đó).
+ */
+export const astro = async (tinchuId) => {
+    const q = getAccess().readTinchuPopById(tinchuId);
+    const doc = q && typeof q.exec === 'function' ? await q.exec() : await q;
+    if (!doc) return null;
+    const safe = (p) => Promise.resolve(p).catch(() => null);
+    const [s, h, c] = await Promise.all([safe(tinhSao(doc)), safe(tinhVanHan(doc)), safe(tinhCungMenh(doc))]);
+    // legacy trả chuỗi thường ('la hầu'); hiển thị cho người dùng thì viết hoa đầu.
+    const word = (v) => (typeof v === 'string' && v ? v.charAt(0).toUpperCase() + v.slice(1) : null);
+    return { tuoiMu: tinhTuoi(doc, true) || null, sao: word(s), han: word(h), batQuai: word(c) };
+};
+
+/**
  * Lấy chuỗi HTML thật từ kết quả engine (sớ truyền thống trả {html, meta…},
  * sớ hiện đại trả string thuần).
  */
@@ -139,4 +158,4 @@ export const html = (lshtml) => {
     return typeof lshtml.html === 'string' ? lshtml.html : '';
 };
 
-export default { init, render, renderSnapshot, buildSnapshot, inspectCells, describe, html };
+export default { init, render, renderSnapshot, buildSnapshot, inspectCells, astro, describe, html };

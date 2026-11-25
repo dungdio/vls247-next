@@ -86,12 +86,26 @@ for (const s of ok) {
     check(`tạo hộ ${s.email}`, status === 201, `status=${status} name="${name}"`);
     if (status === 201) created.push({ session: s, householdId: body._id ?? body.id, name });
 }
+// Tenant isolation kiểm bằng dữ liệu của chính lần chạy này: hộ mình vừa tạo phải thấy,
+// hộ do tester khác vừa tạo không được thấy. Không dựa vào tiền tố tên, vì tenant UAT có
+// thể đã có hộ do người dùng tạo thật (đã gặp: "Fhhccc" của duongtandung288).
+const namesByEmail = new Map();
 for (const c of created) {
     const { res } = await req('/v1/households?limit=100', { token: c.session.token });
     const body = await json(res);
     const names = (body?.items || []).map((i) => i.name);
-    const onlyMine = names.every((n) => n.startsWith(`UAT Remote ${c.session.email.split('@')[0]} `));
-    check(`tenant isolation ${c.session.email}`, onlyMine, `thấy ${names.length} hộ, chỉ của mình=${onlyMine}`);
+    namesByEmail.set(c.session.email, names);
+}
+for (const c of created) {
+    const mine = namesByEmail.get(c.session.email) || [];
+    const others = created.filter((o) => o.session.email !== c.session.email).map((o) => o.name);
+    const seesOwn = mine.includes(c.name);
+    const leaked = others.filter((n) => mine.includes(n));
+    check(
+        `tenant isolation ${c.session.email}`,
+        seesOwn && leaked.length === 0,
+        `thấy ${mine.length} hộ, thấy hộ mình=${seesOwn}, thấy hộ tester khác=${leaked.length}`,
+    );
 }
 
 // 5. tín chủ + preview + PDF trên tài khoản đầu tiên

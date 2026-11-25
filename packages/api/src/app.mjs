@@ -168,7 +168,8 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!_id) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
         const doc = await households.findOne({ _id, tenantId: req.user.tenantId });
         if (!doc) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        return householdDto(doc);
+        // `common` là tiền mã / kinh chung của hộ — nằm trong doc khách hàng của render store.
+        return { ...householdDto(doc), common: await repo.commonOf(doc) };
     });
 
     app.patch('/v1/households/:id', { preHandler: authenticate, schema: { body: { ...householdBody, required: [] , properties: { ...householdBody.properties, active: { type: 'boolean' } } } } }, async (req, reply) => {
@@ -269,6 +270,13 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         const hh = await loadHousehold(req, reply, req.params.id);
         if (!hh) return;
         const items = await repo.listPersons(hh);
+        // ?astro=1: thêm sao/hạn/bát quái. Tính bằng chính ba hàm engine dùng khi render sớ,
+        // nên con số trên tab Tín chủ không thể lệch với tờ sớ in ra.
+        const wantAstro = req.query && (req.query.astro === '1' || req.query.astro === 'true');
+        if (wantAstro && engine && engine.astro) {
+            const astros = await Promise.all(items.map((p) => engine.astro(p.id).catch(() => null)));
+            items.forEach((p, i) => { p.astro = astros[i] || null; });
+        }
         return { items, total: items.length };
     });
 
@@ -436,8 +444,177 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return sendRepo(reply, r, ({ ceremony }) => ceremony);
     });
 
+    // ---------------- thông tin chung + chính tiến + gia tiên ----------------
+    // Cùng nguồn với sớ: ghi thẳng vào render store, hộ sở hữu qua `hoGiaDinh`.
+    const amountField = { type: 'integer', minimum: 0, maximum: 999 };
+    const tienMaSchema = { type: 'object', additionalProperties: false, properties: { amount: amountField, tenMaId: refId, donviMaId: refId } };
+    const kinhSchema = { type: 'object', additionalProperties: false, properties: { amount: amountField, kinhTriTungId: refId } };
+    const anTangSchema = {
+        type: 'object',
+        additionalProperties: false,
+        properties: { dvhc: { type: 'string', maxLength: 200 }, diaChi: { type: 'string', maxLength: 300 }, flipFlags: { type: 'boolean' } },
+    };
+    const properNameBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            surname: { type: 'string', maxLength: 60 },
+            midname: { type: 'string', maxLength: 120 },
+            lastname: { type: 'string', maxLength: 60 },
+        },
+    };
+    const riteCommon = {
+        properName: properNameBody,
+        xungHoId: refId,
+        anTang: { type: 'array', maxItems: 20, items: anTangSchema },
+        tienMa: { type: 'array', maxItems: 20, items: tienMaSchema },
+        kinh: { type: 'array', maxItems: 20, items: kinhSchema },
+        printable: { type: 'boolean' },
+        rev: { type: 'integer', minimum: 0 },
+    };
+
+    app.get('/v1/households/:id/common', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        return repo.commonOf(hh);
+    });
+
+    app.put('/v1/households/:id/common', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    tienMaChung: { type: 'array', maxItems: 20, items: tienMaSchema },
+                    kinhChung: { type: 'array', maxItems: 20, items: kinhSchema },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        return repo.putCommon(hh, req.body);
+    });
+
+    app.get('/v1/households/:id/chinh-tien', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const items = await repo.listChinhTien(hh);
+        return { items, total: items.length };
+    });
+
+    app.post('/v1/households/:id/chinh-tien', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    ...riteCommon,
+                    nguoiDungCungId: refId,
+                    tuanCungId: refId,
+                    yearOfBirth: { type: 'integer', minimum: 0, maximum: 2200 },
+                    yearOfDeath: { type: 'integer', minimum: 0, maximum: 2200 },
+                    monthOfDeath: { type: 'integer', minimum: 0, maximum: 12 },
+                    dayOfDeath: { type: 'integer', minimum: 0, maximum: 31 },
+                    hourOfDeath: { type: 'string', maxLength: 20 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.addChinhTien(hh, req.body);
+        return sendRepo(reply, r, ({ item }) => item);
+    });
+
+    app.patch('/v1/households/:id/chinh-tien/:rid', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    ...riteCommon,
+                    nguoiDungCungId: refId,
+                    tuanCungId: refId,
+                    yearOfBirth: { type: 'integer', minimum: 0, maximum: 2200 },
+                    yearOfDeath: { type: 'integer', minimum: 0, maximum: 2200 },
+                    monthOfDeath: { type: 'integer', minimum: 0, maximum: 12 },
+                    dayOfDeath: { type: 'integer', minimum: 0, maximum: 31 },
+                    hourOfDeath: { type: 'string', maxLength: 20 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.editChinhTien(hh, req.params.rid, req.body);
+        return sendRepo(reply, r, ({ item }) => item);
+    });
+
+    app.delete('/v1/households/:id/chinh-tien/:rid', {
+        preHandler: authenticate,
+        schema: { querystring: { type: 'object', properties: { rev: { type: 'integer', minimum: 0 }, force: { type: 'boolean' } } } },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.removeChinhTien(hh, req.params.rid, { rev: req.query.rev || 0, force: req.query.force === true });
+        return sendRepo(reply, r, (x) => x);
+    });
+
+    app.get('/v1/households/:id/gia-tien', { preHandler: authenticate }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const items = await repo.listGiaTien(hh);
+        return { items, total: items.length };
+    });
+
+    app.post('/v1/households/:id/gia-tien', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: { ...riteCommon, dateOfDeath: { type: 'string', maxLength: 10 } },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.addGiaTien(hh, req.body);
+        return sendRepo(reply, r, ({ item }) => item);
+    });
+
+    app.patch('/v1/households/:id/gia-tien/:rid', {
+        preHandler: authenticate,
+        schema: {
+            body: {
+                type: 'object',
+                additionalProperties: false,
+                properties: { ...riteCommon, dateOfDeath: { type: 'string', maxLength: 10 } },
+            },
+        },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.editGiaTien(hh, req.params.rid, req.body);
+        return sendRepo(reply, r, ({ item }) => item);
+    });
+
+    app.delete('/v1/households/:id/gia-tien/:rid', {
+        preHandler: authenticate,
+        schema: { querystring: { type: 'object', properties: { rev: { type: 'integer', minimum: 0 }, force: { type: 'boolean' } } } },
+    }, async (req, reply) => {
+        const hh = await loadHousehold(req, reply, req.params.id);
+        if (!hh) return;
+        const r = await repo.removeGiaTien(hh, req.params.rid, { rev: req.query.rev || 0, force: req.query.force === true });
+        return sendRepo(reply, r, (x) => x);
+    });
+
     // ---------------- từ điển (chỉ đọc, cho select của editor) ----------------
-    const DICT_KINDS = new Set(['GioiTinh', 'XungHo', 'NgachSo', 'PhapDanhThayCung', 'NoiCung', 'TuanCung', 'YNghe', 'DonViHanhChinh', 'TenMa', 'KinhTriTung']);
+    const DICT_KINDS = new Set(['GioiTinh', 'XungHo', 'NgachSo', 'PhapDanhThayCung', 'NoiCung', 'TuanCung', 'YNghe', 'DonViHanhChinh', 'DonViMa', 'NguoiDungCung', 'TenMa', 'KinhTriTung']);
     app.get('/v1/dict/:kind', { preHandler: authenticate }, async (req, reply) => {
         if (!DICT_KINDS.has(req.params.kind)) return fail(reply, 400, 'BAD_ID', 'Loại từ điển không hỗ trợ');
         const items = await repo.listDict(req.params.kind);

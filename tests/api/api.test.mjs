@@ -54,6 +54,8 @@ async function cleanupTestTenants() {
         await db.db.collection('tinchus').deleteMany({ hoGiaDinh: { $in: legacyIds } });
         await db.db.collection('diachicungs').deleteMany({ hoGiaDinh: { $in: legacyIds } });
         await db.db.collection('thongtincungs').deleteMany({ hoGiaDinh: { $in: legacyIds } });
+        await db.db.collection('chinhtiens').deleteMany({ hoGiaDinh: { $in: legacyIds } });
+        await db.db.collection('giatiens').deleteMany({ hoGiaDinh: { $in: legacyIds } });
         await db.db.collection('soOverrides').deleteMany({ householdId: { $in: hhs.map(h => String(h._id)) } });
     }
     for (const c of Object.values(db.collections)) {
@@ -543,4 +545,138 @@ test('payload: trả bố cục mẫu, không lộ mẫu của tenant khác', as
     await db.collections.templates.replaceOne({ _id: 999004 }, { _id: 999004, tenantId: 't_other', name: 'Mẫu khác', lang: 'qn', kind: 'modern' }, { upsert: true });
     const other = await app.inject({ method: 'GET', url: '/v1/templates/999004/payload', headers: auth() });
     assert.equal(other.statusCode, 404);
+});
+
+// ---------------- Nhóm A: thông tin chung, chính tiến, gia tiên, sao/hạn ----------------
+
+const newHousehold = async (name) => {
+    const made = await app.inject({ method: 'POST', url: '/v1/households', headers: auth(), payload: { name } });
+    assert.equal(made.statusCode, 201, JSON.stringify(made.json()));
+    return made.json().id;
+};
+
+test('thông tin chung: lưu tiền mã + kinh chung, đọc lại và trả kèm khi lấy hộ', async () => {
+    const hhId = await newHousehold('Hộ thông tin chung');
+
+    const empty = await app.inject({ method: 'GET', url: `/v1/households/${hhId}/common`, headers: auth() });
+    assert.equal(empty.statusCode, 200);
+    assert.deepEqual(empty.json(), { tienMaChung: [], kinhChung: [] });
+
+    const tenMa = new ObjectId();
+    const donViMa = new ObjectId();
+    const kinhId = new ObjectId();
+    const put = await app.inject({
+        method: 'PUT',
+        url: `/v1/households/${hhId}/common`,
+        headers: auth(),
+        payload: {
+            tienMaChung: [{ amount: 2, tenMaId: String(tenMa), donviMaId: String(donViMa) }],
+            kinhChung: [{ amount: 3, kinhTriTungId: String(kinhId) }],
+        },
+    });
+    assert.equal(put.statusCode, 200, JSON.stringify(put.json()));
+    const body = put.json();
+    assert.equal(body.tienMaChung.length, 1);
+    assert.equal(body.tienMaChung[0].amount, 2);
+    assert.equal(body.tienMaChung[0].tenMaId, String(tenMa));
+    assert.equal(body.tienMaChung[0].donviMaId, String(donViMa));
+    assert.equal(body.kinhChung[0].kinhTriTungId, String(kinhId));
+
+    const got = await app.inject({ method: 'GET', url: `/v1/households/${hhId}`, headers: auth() });
+    assert.equal(got.statusCode, 200);
+    assert.equal(got.json().common.tienMaChung[0].amount, 2);
+});
+
+test('chính tiến: thêm / sửa có rev / 409 khi rev cũ / không thấy từ hộ khác / xoá mềm', async () => {
+    const hhA = await newHousehold('Hộ chính tiến A');
+    const hhB = await newHousehold('Hộ chính tiến B');
+    const payload = {
+        properName: { surname: 'Trần', midname: 'Văn', lastname: 'Nghiệm' },
+        yearOfBirth: 1950,
+        yearOfDeath: 2020,
+        monthOfDeath: 8,
+        dayOfDeath: 28,
+        hourOfDeath: 'mão',
+        anTang: [{ dvhc: 'Xã Nghiệm Thu', diaChi: 'Thôn 1' }],
+        tienMa: [],
+        kinh: [],
+        printable: true,
+    };
+    const made = await app.inject({ method: 'POST', url: `/v1/households/${hhA}/chinh-tien`, headers: auth(), payload });
+    assert.equal(made.statusCode, 201, JSON.stringify(made.json()));
+    const rite = made.json();
+    assert.equal(rite.householdId, hhA);
+    assert.equal(rite.yearOfDeath, 2020);
+    assert.equal(rite.anTang[0].diaChi, 'Thôn 1');
+    assert.equal(rite.rev, 0);
+
+    const listA = await app.inject({ method: 'GET', url: `/v1/households/${hhA}/chinh-tien`, headers: auth() });
+    assert.equal(listA.json().total, 1);
+    const listB = await app.inject({ method: 'GET', url: `/v1/households/${hhB}/chinh-tien`, headers: auth() });
+    assert.equal(listB.json().total, 0, 'không lộ chéo hộ');
+
+    const ok = await app.inject({
+        method: 'PATCH', url: `/v1/households/${hhA}/chinh-tien/${rite.id}`, headers: auth(),
+        payload: { ...payload, yearOfDeath: 2021, rev: 0 },
+    });
+    assert.equal(ok.statusCode, 200, JSON.stringify(ok.json()));
+    assert.equal(ok.json().yearOfDeath, 2021);
+    assert.equal(ok.json().rev, 1);
+
+    const stale = await app.inject({
+        method: 'PATCH', url: `/v1/households/${hhA}/chinh-tien/${rite.id}`, headers: auth(),
+        payload: { ...payload, rev: 0 },
+    });
+    assert.equal(stale.statusCode, 409);
+    assert.equal(stale.json().error.code, 'CONFLICT');
+    assert.equal(stale.json().current.yearOfDeath, 2021);
+
+    const wrongHh = await app.inject({
+        method: 'PATCH', url: `/v1/households/${hhB}/chinh-tien/${rite.id}`, headers: auth(), payload: { ...payload, rev: 1 },
+    });
+    assert.equal(wrongHh.statusCode, 404);
+
+    const del = await app.inject({ method: 'DELETE', url: `/v1/households/${hhA}/chinh-tien/${rite.id}?rev=1`, headers: auth() });
+    assert.equal(del.statusCode, 200, JSON.stringify(del.json()));
+    const after = await app.inject({ method: 'GET', url: `/v1/households/${hhA}/chinh-tien`, headers: auth() });
+    assert.equal(after.json().total, 0);
+    const raw = await db.db.collection('chinhtiens').findOne({ _id: new ObjectId(rite.id) });
+    assert.equal(raw.active, false, 'xoá mềm, không xoá dữ liệu');
+});
+
+test('gia tiên: dateOfDeath phải DD-MM-YYYY, sai -> 400', async () => {
+    const hhId = await newHousehold('Hộ gia tiên');
+    const base = { properName: { lastname: 'Nghiệm' }, tienMa: [], kinh: [], anTang: [] };
+
+    const bad = await app.inject({ method: 'POST', url: `/v1/households/${hhId}/gia-tien`, headers: auth(), payload: { ...base, dateOfDeath: '2012-08-20' } });
+    assert.equal(bad.statusCode, 400, JSON.stringify(bad.json()));
+    assert.equal(bad.json().error.code, 'VALIDATION');
+
+    const ok = await app.inject({ method: 'POST', url: `/v1/households/${hhId}/gia-tien`, headers: auth(), payload: { ...base, dateOfDeath: '20-08-2012' } });
+    assert.equal(ok.statusCode, 201, JSON.stringify(ok.json()));
+    assert.equal(ok.json().dateOfDeath, '20-08-2012');
+
+    const patchBad = await app.inject({
+        method: 'PATCH', url: `/v1/households/${hhId}/gia-tien/${ok.json().id}`, headers: auth(),
+        payload: { ...base, dateOfDeath: '20/08/2012', rev: 0 },
+    });
+    assert.equal(patchBad.statusCode, 400);
+});
+
+test('sao/hạn/bát quái: ?astro=1 không lỗi khi engine chưa nạp, giữ nguyên danh sách', async () => {
+    const hhId = await newHousehold('Hộ astro');
+    const made = await app.inject({
+        method: 'POST', url: `/v1/households/${hhId}/persons`, headers: auth(),
+        payload: { properName: { lastname: 'Astro' }, vaiTro: 'hoh' },
+    });
+    assert.equal(made.statusCode, 201, JSON.stringify(made.json()));
+
+    const plain = await app.inject({ method: 'GET', url: `/v1/households/${hhId}/persons`, headers: auth() });
+    assert.equal(plain.statusCode, 200);
+    assert.equal(plain.json().items.length, 1);
+    assert.equal(plain.json().items[0].astro, undefined);
+
+    const withAstro = await app.inject({ method: 'GET', url: `/v1/households/${hhId}/persons?astro=1`, headers: auth() });
+    assert.equal(withAstro.statusCode, 200);
+    assert.equal(withAstro.json().items.length, 1);
 });

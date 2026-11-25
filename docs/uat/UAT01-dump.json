@@ -1,0 +1,27 @@
+{
+  "cmd": "dump",
+  "base": "http://127.0.0.1:3100",
+  "account": "uat@vlso247.test",
+  "startedAt": "2026-11-24T03:40:55.556Z",
+  "steps": [
+    {
+      "name": "server sẵn sàng",
+      "ms": 47,
+      "note": "{\"ok\":true,\"engine\":true,\"db\":\"vls2\"}"
+    },
+    {
+      "name": "tài khoản thử",
+      "ms": 60,
+      "note": "tài khoản đã có, dùng lại"
+    },
+    {
+      "name": "đọc DOM #/households",
+      "ms": 2831,
+      "note": "không tràn ngang, 2 vùng bấm < 44px"
+    }
+  ],
+  "issues": [],
+  "shots": [],
+  "ms": 3029,
+  "ok": true
+}

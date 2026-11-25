@@ -360,11 +360,11 @@ export function translateHuongTho(doc, lang = 'nom') {
         throw new Error(`Xin lỗi, hiện tại chúng tôi chưa hỗ trợ dịch ngôn ngữ '${lang}'`);
     }
     const chinhtien = doc;
-    const { age, huongtho } = huongtho(chinhtien);
+    const { age, huongtho: huongThoValue } = huongtho(chinhtien);
     if (age < 1) {
         return Promise.reject(new Error(`năm sinh > năm mất, không thể transalte được hưởng thọ của chính tiến ${fullname(chinhtien)} (${chinhtien._id})`));
     }
-    return Promise.resolve(Translator.instance.translateHuongTho(huongtho));
+    return Promise.resolve(Translator.instance.translateHuongTho(huongThoValue));
 
 }
 

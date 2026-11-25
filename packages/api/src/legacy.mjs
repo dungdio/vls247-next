@@ -106,11 +106,103 @@ const dictDto = (doc) => ({
     nom: str(doc.nom),
 });
 
+/* ---------------- dùng chung cho "thông tin chung" + hai tab chính tiến / gia tiên ---------------- */
+
+const refId = (v) => (v ? String(v) : null);
+const num = (v) => Number(v) || 0;
+const numOrNull = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+
+/** tiền mã: legacy lưu {amount, tenMa, donviMa} (ObjectId) */
+const tienMaDto = (list) => (list || []).map((r) => ({
+    amount: num(r && r.amount),
+    tenMaId: refId(r && r.tenMa),
+    donviMaId: refId(r && r.donviMa),
+}));
+
+const tienMaSet = (list) => (Array.isArray(list) ? list : [])
+    .map((r) => ({
+        amount: num(r && r.amount),
+        tenMa: oid(r && r.tenMaId),
+        donviMa: oid(r && r.donviMaId),
+    }))
+    .filter((r) => r.tenMa);
+
+/** kinh trì tụng: legacy lưu {amount, kinhTriTung} */
+const kinhDto = (list) => (list || []).map((r) => ({
+    amount: num(r && r.amount),
+    kinhTriTungId: refId(r && r.kinhTriTung),
+}));
+
+const kinhSet = (list) => (Array.isArray(list) ? list : [])
+    .map((r) => ({ amount: num(r && r.amount), kinhTriTung: oid(r && r.kinhTriTungId) }))
+    .filter((r) => r.kinhTriTung);
+
+/** an táng: legacy lưu [{dvhc, diaChi, flipFlags}] (gia tiên); chính tiến cũ có bản lưu ObjectId */
+const anTangDto = (list) => (list || []).map((r) => ({
+    dvhc: str(r && r.dvhc),
+    diaChi: str(r && r.diaChi),
+    flipFlags: !!(r && r.flipFlags),
+}));
+
+const anTangSet = (list) => (Array.isArray(list) ? list : [])
+    .map((r) => ({ dvhc: str(r && r.dvhc).trim(), diaChi: str(r && r.diaChi).trim(), flipFlags: !!(r && r.flipFlags) }))
+    .filter((r) => r.dvhc || r.diaChi);
+
+const riteName = (doc) => ({
+    surname: str(doc.properName && doc.properName.surname),
+    midname: str(doc.properName && doc.properName.midname),
+    lastname: str(doc.properName && doc.properName.lastname),
+});
+
+const riteNameSet = (p = {}) => ({
+    surname: str(p.surname).trim(),
+    midname: str(p.midname).trim(),
+    lastname: str(p.lastname).trim(),
+});
+
+/** chính tiến = người đã mất được cúng riêng (có tuần cung + người dùng cúng) */
+export const chinhTienDto = (doc) => ({
+    id: String(doc._id),
+    householdId: doc.hoGiaDinh ? String(doc.hoGiaDinh) : null,
+    properName: riteName(doc),
+    xungHoId: refId(doc.xungHo),
+    nguoiDungCungId: refId(doc.nguoiDungCung),
+    tuanCungId: refId(doc.tuanCung),
+    yearOfBirth: num(doc.yearOfBirth),
+    yearOfDeath: num(doc.yearOfDeath),
+    monthOfDeath: numOrNull(doc.monthOfDeath),
+    dayOfDeath: numOrNull(doc.dayOfDeath),
+    hourOfDeath: str(doc.hourOfDeath),
+    anTang: anTangDto(doc.anTang),
+    tienMa: tienMaDto(doc.cacTienMa),
+    kinh: kinhDto(doc.cacKinhTriTung),
+    active: doc.active !== false,
+    printable: doc.printable !== false,
+    rev: num(doc.rev),
+});
+
+/** gia tiên = người đã mất trong dòng họ (ngày mất dạng DD-MM-YYYY) */
+export const giaTienDto = (doc) => ({
+    id: String(doc._id),
+    householdId: doc.hoGiaDinh ? String(doc.hoGiaDinh) : null,
+    properName: riteName(doc),
+    xungHoId: refId(doc.xungHo),
+    dateOfDeath: str(doc.dateOfDeath),
+    anTang: anTangDto(doc.anTang),
+    tienMa: tienMaDto(doc.cacTienMa),
+    kinh: kinhDto(doc.cacKinhTriTung),
+    active: doc.active !== false,
+    printable: doc.printable !== false,
+    rev: num(doc.rev),
+});
+
 export const createLegacyRepo = (db) => {
     const tinchus = db.collection('tinchus');
     const khachhangs = db.collection('khachhangs');
     const diachicungs = db.collection('diachicungs');
     const thongtincungs = db.collection('thongtincungs');
+    const chinhtiens = db.collection('chinhtiens');
+    const giatiens = db.collection('giatiens');
     const baseDict = db.collection('BaseDict');
     const overrides = db.collection('soOverrides');
 
@@ -415,6 +507,149 @@ export const createLegacyRepo = (db) => {
         return { status: 200, ceremony: ceremonyDto(r.value) };
     };
 
+    // ---------------- thông tin chung: tiền mã chung + kinh chung của hộ ----------------
+    const commonOf = async (household) => {
+        const hid = legacyHouseholdId(household);
+        if (!hid) return { tienMaChung: [], kinhChung: [] };
+        const doc = await khachhangs.findOne({ _id: hid }, { projection: { tienMaChung: 1, kinhChung: 1 } });
+        return { tienMaChung: tienMaDto(doc && doc.tienMaChung), kinhChung: kinhDto(doc && doc.kinhChung) };
+    };
+
+    const putCommon = async (household, body) => {
+        const hid = await ensureLegacyHousehold(household);
+        const $set = { latestModified: new Date() };
+        if (body.tienMaChung !== undefined) $set.tienMaChung = tienMaSet(body.tienMaChung);
+        if (body.kinhChung !== undefined) $set.kinhChung = kinhSet(body.kinhChung);
+        await khachhangs.updateOne({ _id: hid }, { $set });
+        return commonOf(household);
+    };
+
+    // ---------------- chính tiến / gia tiên ----------------
+    // Hai collection cùng quy ước: hộ sở hữu qua `hoGiaDinh`, xoá mềm, `rev` cho optimistic
+    // concurrency. Chúng nằm trong render store nên phải ghi thẳng, không qua bản sao.
+    // DTO trả id hộ theo API (không lộ `legacyId` của render store).
+    const pub = (household, dto) => (doc) => ({ ...dto(doc), householdId: String(household._id) });
+
+    const listRites = async (household, coll, dto) => {
+        const hid = legacyHouseholdId(household);
+        if (!hid) return [];
+        const docs = await coll.find({ hoGiaDinh: hid, active: { $ne: false } }).sort({ createdAt: 1 }).toArray();
+        return docs.map(pub(household, dto));
+    };
+
+    const createRite = async (household, coll, dto, linkField, buildDoc, body) => {
+        const hid = await ensureLegacyHousehold(household);
+        const now = new Date();
+        const doc = {
+            _id: new ObjectId(),
+            hoGiaDinh: hid,
+            active: true,
+            printable: body.printable !== false,
+            createdAt: now,
+            latestModified: now,
+            rev: 0,
+            __v: 0,
+            ...buildDoc(body),
+        };
+        await coll.insertOne(doc);
+        await khachhangs.updateOne({ _id: hid }, { $addToSet: { [linkField]: doc._id }, $set: { latestModified: now } });
+        return { status: 201, item: pub(household, dto)(doc) };
+    };
+
+    const patchRite = async (household, coll, dto, id, buildSet, body) => {
+        const hid = await ensureLegacyHousehold(household);
+        const _id = oid(id);
+        if (!_id) return { status: 400, code: 'BAD_ID', message: 'id không hợp lệ' };
+        const current = await coll.findOne({ _id });
+        // Không thuộc hộ này -> coi như không tồn tại (không lộ dữ liệu hộ khác).
+        if (!current || String(current.hoGiaDinh) !== String(hid)) {
+            return { status: 404, code: 'NOT_FOUND', message: 'Không tìm thấy bản ghi' };
+        }
+        const rev = body.rev === undefined ? num(current.rev) : Number(body.rev);
+        const $set = { ...buildSet(body), latestModified: new Date(), rev: rev + 1 };
+        const r = await coll.findOneAndUpdate(
+            { _id, hoGiaDinh: hid, ...revFilter(rev) },
+            { $set },
+            { returnOriginal: false },
+        );
+        if (!r.value) {
+            const latest = await coll.findOne({ _id });
+            return { status: 409, code: 'CONFLICT', message: 'Dữ liệu đã thay đổi ở phiên khác', current: pub(household, dto)(latest) };
+        }
+        return { status: 200, item: pub(household, dto)(r.value) };
+    };
+
+    const deleteRite = async (household, coll, linkField, id, { rev, force } = {}) => {
+        const hid = await ensureLegacyHousehold(household);
+        const _id = oid(id);
+        if (!_id) return { status: 400, code: 'BAD_ID', message: 'id không hợp lệ' };
+        const current = await coll.findOne({ _id });
+        if (!current || String(current.hoGiaDinh) !== String(hid)) {
+            return { status: 404, code: 'NOT_FOUND', message: 'Không tìm thấy bản ghi' };
+        }
+        const filter = force ? { _id } : { _id, ...revFilter(rev === undefined ? num(current.rev) : Number(rev)) };
+        const r = await coll.findOneAndUpdate(
+            filter,
+            { $set: { active: false, latestModified: new Date(), rev: num(current.rev) + 1 } },
+            { returnOriginal: false },
+        );
+        if (!r.value) return { status: 409, code: 'CONFLICT', message: 'Dữ liệu đã thay đổi ở phiên khác' };
+        if (force) await khachhangs.updateOne({ _id: hid }, { $pull: { [linkField]: _id } });
+        return { status: 200, deleted: true, forced: !!force };
+    };
+
+    const chinhTienSet = (body) => {
+        const set = {};
+        if (body.properName !== undefined) set.properName = riteNameSet(body.properName);
+        if (body.xungHoId !== undefined) set.xungHo = oid(body.xungHoId);
+        if (body.nguoiDungCungId !== undefined) set.nguoiDungCung = oid(body.nguoiDungCungId);
+        if (body.tuanCungId !== undefined) set.tuanCung = oid(body.tuanCungId);
+        if (body.yearOfBirth !== undefined) set.yearOfBirth = num(body.yearOfBirth);
+        if (body.yearOfDeath !== undefined) set.yearOfDeath = num(body.yearOfDeath);
+        if (body.monthOfDeath !== undefined) set.monthOfDeath = numOrNull(body.monthOfDeath);
+        if (body.dayOfDeath !== undefined) set.dayOfDeath = numOrNull(body.dayOfDeath);
+        if (body.hourOfDeath !== undefined) set.hourOfDeath = str(body.hourOfDeath).trim();
+        if (body.anTang !== undefined) set.anTang = anTangSet(body.anTang);
+        if (body.tienMa !== undefined) set.cacTienMa = tienMaSet(body.tienMa);
+        if (body.kinh !== undefined) set.cacKinhTriTung = kinhSet(body.kinh);
+        if (body.printable !== undefined) set.printable = !!body.printable;
+        return set;
+    };
+
+    const giaTienSet = (body) => {
+        const set = {};
+        if (body.properName !== undefined) set.properName = riteNameSet(body.properName);
+        if (body.xungHoId !== undefined) set.xungHo = oid(body.xungHoId);
+        if (body.dateOfDeath !== undefined) {
+            const v = str(body.dateOfDeath).trim();
+            if (v && !/^\d{2}-\d{2}-\d{4}$/.test(v)) return null; // PATCH sẽ trả 400
+            set.dateOfDeath = v;
+        }
+        if (body.anTang !== undefined) set.anTang = anTangSet(body.anTang);
+        if (body.tienMa !== undefined) set.cacTienMa = tienMaSet(body.tienMa);
+        if (body.kinh !== undefined) set.cacKinhTriTung = kinhSet(body.kinh);
+        if (body.printable !== undefined) set.printable = !!body.printable;
+        return set;
+    };
+
+    const listChinhTien = (household) => listRites(household, chinhtiens, chinhTienDto);
+    const addChinhTien = (household, body) => createRite(household, chinhtiens, chinhTienDto, 'cacChinhTien', chinhTienSet, body);
+    const editChinhTien = (household, id, body) => patchRite(household, chinhtiens, chinhTienDto, id, chinhTienSet, body);
+    const removeChinhTien = (household, id, opts) => deleteRite(household, chinhtiens, 'cacChinhTien', id, opts);
+
+    const listGiaTien = (household) => listRites(household, giatiens, giaTienDto);
+    const addGiaTien = async (household, body) => {
+        const set = giaTienSet(body);
+        if (!set) return { status: 400, code: 'VALIDATION', message: 'dateOfDeath phải có dạng DD-MM-YYYY' };
+        return createRite(household, giatiens, giaTienDto, 'cacGiaTien', () => set, body);
+    };
+    const editGiaTien = async (household, id, body) => {
+        const set = giaTienSet(body);
+        if (!set) return { status: 400, code: 'VALIDATION', message: 'dateOfDeath phải có dạng DD-MM-YYYY' };
+        return patchRite(household, giatiens, giaTienDto, id, () => set, body);
+    };
+    const removeGiaTien = (household, id, opts) => deleteRite(household, giatiens, 'cacGiaTien', id, opts);
+
     // ---------------- dictionaries (chỉ đọc, cho select trong editor) ----------------
     const listDict = async (kind) => {
         const docs = await baseDict
@@ -490,6 +725,16 @@ export const createLegacyRepo = (db) => {
         deleteAddress,
         getCeremony,
         putCeremony,
+        commonOf,
+        putCommon,
+        listChinhTien,
+        addChinhTien,
+        editChinhTien,
+        removeChinhTien,
+        listGiaTien,
+        addGiaTien,
+        editGiaTien,
+        removeGiaTien,
         listDict,
         getOverride,
         putOverride,
