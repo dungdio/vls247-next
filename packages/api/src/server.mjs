@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname } from 'node:path';
+import os from 'node:os';
 import { connect } from './db.mjs';
 import { buildApp } from './app.mjs';
 import { hashPassword } from './password.mjs';
@@ -100,8 +101,17 @@ export async function startServer({ port = 3100, host = '127.0.0.1', uri = proce
 
     await app.listen({ port, host });
     const actual = app.server.address();
-    const url = `http://${host}:${typeof actual === 'object' && actual ? actual.port : port}`;
+    const actualPort = typeof actual === 'object' && actual ? actual.port : port;
+    const url = `http://${host}:${actualPort}`;
     log(`api: ${url}`);
+    // Địa chỉ LAN để mở từ điện thoại/máy khác. 127.0.0.1 thì bỏ qua.
+    if (host === '0.0.0.0' || host === '::') {
+        for (const [name, list] of Object.entries(os.networkInterfaces())) {
+            for (const it of list || []) {
+                if (it.family === 'IPv4' && !it.internal) log(`api (LAN ${name}): http://${it.address}:${actualPort}`);
+            }
+        }
+    }
 
     const close = async () => {
         await app.close();
@@ -114,7 +124,7 @@ export async function startServer({ port = 3100, host = '127.0.0.1', uri = proce
 
 const isDirect = process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('api/src/server.mjs');
 if (isDirect) {
-    startServer({ port: Number(process.env.VLS_PORT || 3100) }).then(({ close }) => {
+    startServer({ port: Number(process.env.VLS_PORT || 3100), host: process.env.VLS_HOST || '127.0.0.1' }).then(({ close }) => {
         const shutdown = async () => { await close(); process.exit(0); };
         process.on('SIGINT', shutdown);
         process.on('SIGTERM', shutdown);
