@@ -1,0 +1,47 @@
+[
+  {
+    "key": "a3s",
+    "file": "C:\\Users\\THHTP\\vls247-next\\docs\\forensics\\assets\\paper\\a3s.jpg",
+    "bytes": 97711,
+    "b64Chars": 130284,
+    "width": 1776,
+    "height": 1134,
+    "md5": "28220707ec8582c883aa20e34884f59e"
+  },
+  {
+    "key": "a3",
+    "file": "C:\\Users\\THHTP\\vls247-next\\docs\\forensics\\assets\\paper\\a3.jpg",
+    "bytes": 92853,
+    "b64Chars": 123804,
+    "width": 1587,
+    "height": 1134,
+    "md5": "9bd5238651c8e7702da8455d9f56be20"
+  },
+  {
+    "key": "a2",
+    "file": "C:\\Users\\THHTP\\vls247-next\\docs\\forensics\\assets\\paper\\a2.jpg",
+    "bytes": 136729,
+    "b64Chars": 182308,
+    "width": 2245,
+    "height": 1587,
+    "md5": "c2e873e537a11eb7c3b6d5fbed22d925"
+  },
+  {
+    "key": "long",
+    "file": "C:\\Users\\THHTP\\vls247-next\\docs\\forensics\\assets\\paper\\long.jpg",
+    "bytes": 104754,
+    "b64Chars": 139672,
+    "width": 2079,
+    "height": 1134,
+    "md5": "85942737888e49211a4a2a9928393989"
+  },
+  {
+    "key": "super_long",
+    "file": "C:\\Users\\THHTP\\vls247-next\\docs\\forensics\\assets\\paper\\super_long.jpg",
+    "bytes": 143094,
+    "b64Chars": 190792,
+    "width": 3024,
+    "height": 1134,
+    "md5": "f41baddf71b89ef01b98e8481d86d587"
+  }
+]

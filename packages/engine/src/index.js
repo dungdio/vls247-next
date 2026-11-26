@@ -21,6 +21,7 @@ import { setLoaders } from '../vendor/server/data/loaders';
 import { snapshotLoaders } from './snapshot/record';
 import { decode } from './snapshot/codec';
 import { buildSnapshot, pickOutput, SNAPSHOT_VERSION } from './snapshot/build';
+import common from '../vendor/server/utils/common';
 
 export { ACCESS_KEYS, getAccess, buildSnapshot, SNAPSHOT_VERSION };
 export { encode, decode, assertJsonSafe } from './snapshot/codec';export { SnapshotMissingError, snapshotLoaders } from './snapshot/record';
@@ -148,6 +149,21 @@ export const astro = async (tinchuId) => {
 };
 
 /**
+ * Tách họ tên theo đúng luật của bản gốc (`common.parseProperNoun`) — form gốc chỉ có
+ * MỘT ô "Họ tên", engine mới là nơi quyết định họ/đệm/tên.
+ */
+export const parseFullName = (fullNameText) => {
+    const [surname, midname, lastname] = common.parseProperNoun(String(fullNameText || ''));
+    return { surname: surname || '', midname: midname || '', lastname: lastname || '' };
+};
+
+/** Ghép lại họ tên đầy đủ từ cấu trúc properName. */
+export const fullNameOf = (properName = {}) => [properName.surname, properName.midname, properName.lastname]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean)
+    .join(' ');
+
+/**
  * Lấy chuỗi HTML thật từ kết quả engine (sớ truyền thống trả {html, meta…},
  * sớ hiện đại trả string thuần).
  */
@@ -158,4 +174,4 @@ export const html = (lshtml) => {
     return typeof lshtml.html === 'string' ? lshtml.html : '';
 };
 
-export default { init, render, renderSnapshot, buildSnapshot, inspectCells, astro, describe, html };
+export default { init, render, renderSnapshot, buildSnapshot, inspectCells, astro, describe, html, parseFullName, fullNameOf };

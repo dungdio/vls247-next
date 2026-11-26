@@ -1,0 +1,96 @@
+{
+  "generatedAt": "2026-11-26T02:21:41.458Z",
+  "base": "http://127.0.0.1:3110",
+  "household": {
+    "name": "Hộ Phúc Thọ 202611260221",
+    "id": "6b0797a9b094dba2744626ea"
+  },
+  "person": {
+    "input": "Nguyễn Văn PT202611260221",
+    "saved": {
+      "id": "6b0797abb094dba2744626ec",
+      "householdId": "6b0797a9b094dba2744626eb",
+      "nameRaw": "Nguyễn Văn PT202611260221",
+      "properName": {
+        "surname": "Nguyễn",
+        "midname": "Văn",
+        "lastname": "PT202611260221"
+      },
+      "dob": {
+        "day": "00",
+        "month": "00",
+        "year": "1962"
+      },
+      "vaiTro": "",
+      "isHead": true,
+      "printable": true,
+      "active": true,
+      "tuoiChuoc": 0,
+      "gioiTinhId": "5c32f76588a0963b78b58491",
+      "xungHoId": null,
+      "phapDanhId": null,
+      "ngachSoRiengId": null,
+      "rev": 0
+    }
+  },
+  "form": {
+    "genderOptions": [
+      "Không chọn",
+      "nam (男)",
+      "ni (尼)",
+      "nữ (女)",
+      "tăng (僧)"
+    ],
+    "xungHoOptions": 280,
+    "xungHoPicked": "Cháu đích tôn (c)"
+  },
+  "picker": {
+    "total": 30,
+    "phucThoIndex": 13,
+    "titles": [
+      "Hà Bá Thủy Quan\n                            tradition · 11 chỗ trống\n                            ›",
+      "Húy Nhật\n                            tradition · 11 chỗ trống\n                            ›",
+      "Tam Vị Chúa Bà\n                            tradition · 11 chỗ trống\n                            ›",
+      "Tiến Hình\n                            tradition · 11 chỗ trống\n                            ›",
+      "Tiến Mã Sơn Trang\n                            tradition · 11 chỗ trống\n                            ›",
+      "Chúc Phúc Mùng Một\n                            tradition · 13 chỗ trống\n                            ›",
+      "Dâng Sao Giải Hạn\n                            tradition · 11 chỗ trống\n                            ›",
+      "Gia Tiên Âm\n                            tradition · 23 chỗ trống\n                            ›",
+      "Giao Thừa Ngoài Trời\n                            tradition · 13 chỗ trống\n                            ›",
+      "Giao Thừa Trong Nhà\n                            tradition · 10 chỗ trống\n                            ›",
+      "Hóa Vàng\n                            tradition · 10 chỗ trống\n                            ›",
+      "Lễ Phật\n                            tradition · 11 chỗ trống\n                            ›",
+      "Nhất Tâm\n                            tradition · 11 chỗ trống\n                            ›",
+      "Phúc Thọ\n                            tradition · 11 chỗ trống\n                            ›",
+      "Sám Tạ Cuối Năm\n                            tradition · 11 chỗ trống\n                            ›",
+      "Sớ Sao\n                            tradition · 11 chỗ trống\n                            ›",
+      "Sớ Thượng Nguyên\n                            tradition · 11 chỗ trống\n                            ›",
+      "Thanh Minh\n                            tradition · 11 chỗ trống\n                            ›",
+      "Thổ Công\n                            tradition · 11 chỗ trống\n                            ›",
+      "Tiễn Táo Quân\n                            tradition · 10 chỗ trống\n                            ›"
+    ]
+  },
+  "preview": {
+    "hasBg": true,
+    "bgLen": 130307,
+    "bgImage": "url(\"data:image/jpeg;base64,/9j/4AAQSkZJ",
+    "box": {
+      "w": "1760px",
+      "h": "1106px"
+    },
+    "text": "天 Thiên 運 Vận 年 Niên 月 Nguyệt 日 Nhật 臣 Thần 叩 Khấu 首 Thủ 上 Thượng 疏 Sớ Phúc thọ Nguyễn văn pt 202611260221 但 Đãn 臣 Thần 下 Hạ 情 Tình 無 Vô 任 Nhiệm 激 Khích 切 Thiết 屏 Bình 營 Doanh 之 Chi 至 Chí 謹 Cẩn 疏 Sớ 虞 Ngu 百 Bách 福 Phúc 千 Thiên 祥 Tường 常 Thường 享 Hưởng 壽 Thọ 康 Khang 財 Tài 如 Như 川 Xuyên 至 Chí 祿 Lộc 自 Tự 雲 Vân 來 Lai 一 Nhất 切 Thiết 所 Sở 求 Cầu 萬 Vạn 扳 Ban 如 Như 意 Ý 德 Đức 大 Đại 匡 Khuông 扶 Phù 恩 Ân 弘 Hoằ"
+  },
+  "pdfStatus": 200,
+  "consoleErrors": [
+    "Cannot read properties of null (reading 'focus')"
+  ],
+  "log": [
+    "đăng nhập OK",
+    "tạo hộ OK: Hộ Phúc Thọ 202611260221",
+    "thêm tín chủ OK: Nguyễn Văn PT202611260221 | giới tính: nam=true | xưng hô: Cháu đích tôn (c) | 5 lựa chọn giới tính, 280 lựa chọn xưng hô",
+    "lưu DB: nameRaw=Nguyễn Văn PT202611260221 | properName={\"surname\":\"Nguyễn\",\"midname\":\"Văn\",\"lastname\":\"PT202611260221\"} | dob={\"day\":\"00\",\"month\":\"00\",\"year\":\"1962\"} | gioiTinhId=có | xungHoId=NULL",
+    "danh sách sớ: 30 mục | vị trí Phúc Thọ: 13",
+    "preview: bgBase64=130307 ký tự | có window.VLS_BG_BASE64=true | CSS backgroundImage=url(\"data:image/jpeg;base64,/9j/4AAQSkZJ | #vlscontent={\"w\":\"1760px\",\"h\":\"1106px\"}",
+    "PDF: HTTP 200"
+  ]
+}

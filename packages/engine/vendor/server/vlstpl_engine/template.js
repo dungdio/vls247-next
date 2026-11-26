@@ -27,6 +27,34 @@ import {
 } from './exceptions';
 import commonUtils from '../utils/common';
 import Logger from '../utils/Logger';
+import bgBase64Map from './bg_base64_map';
+
+/**
+ * Chọn ảnh nền giấy gần nhất với kích thước render — port 1:1 từ bundle gốc
+ * (`main.prod.js` @2539749): khoảng cách Euclid theo cả 2 chiều, xa quá 600px thì rơi về a3s.
+ */
+const PAPER_BG_SHAPES = [
+    { key: 'a3s', w: 1760, h: 1106 },
+    { key: 'a3', w: 1571, h: 1095 },
+    { key: 'long', w: 2063, h: 1106 },
+    { key: 'super_long', w: 2959, h: 1109 },
+    { key: 'a2', w: 2252, h: 1559 },
+];
+
+function pickPaperBackground(width, height) {
+    const dist = (x, y, w, h) => Math.hypot(x - w, y - h);
+    let best = PAPER_BG_SHAPES[0];
+    let min = Infinity;
+    for (const shape of PAPER_BG_SHAPES) {
+        const d = Math.min(dist(width, height, shape.w, shape.h), dist(width, height, shape.h, shape.w));
+        if (d < min) {
+            min = d;
+            best = shape;
+        }
+    }
+    const key = min > 600 ? 'a3s' : best.key;
+    return bgBase64Map[key] || bgBase64Map.a3s;
+}
 
 // const htmlMinify = require('html-minifier').minify;
 
@@ -1850,6 +1878,8 @@ class VlsTplTemplate {
             htmlCols.push(html);
         });
         // các cột được sắp xếp theo chiều ngang, trái sang phải
+        // nền giấy: HTML chỉ MANG DỮ LIỆU, CSS do editor phía client gán (giống bản gốc)
+        const paperBgBase64 = pickPaperBackground(maxWidth, maxHeight);
         const htmlContent = `<div id="vlscontent"
                                 style="width: ${maxWidth}px;
                                        height: ${maxHeight}px;
@@ -1861,6 +1891,7 @@ class VlsTplTemplate {
                                 ${join(htmlCols, '')}
                                 <div style="display:none;">
                                     <script id="vlsscript" type="text/javascript">
+                                    window.VLS_BG_BASE64 = ${JSON.stringify(paperBgBase64)};
                                         var hlcells = [${this.highlightCells}];
                                         var cells = [${interactiveCellIds}];
                                         var cols = [${range(htmlCols.length)}];

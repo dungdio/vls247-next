@@ -1,0 +1,157 @@
+=== original page.pdf(
+
+        });
+        // Logger.debug('nội dung html', html);
+        await page.setContent(html);
+        const pdfFilepath = this.genPdfFilepath(personName, tenSo, width, height);
+        await page.pdf({
+            path: pdfFilepath,
+            displayHeaderFooter: false,
+            landscape: false,
+            width: `${width}mm`,
+            height: `${height}mm`,
+            pageRanges: this.genPages2Print(pageRanges),
+        });
+        await page.close();
+        const diff = process.hrtime(startTs); // trả về độ lệch [seconds, nanosecond] so với startTs
+        Logger.debug(`Quá trình chuyển đổi HTML-PDF mất ${((diff[0] * 1e9) + diff[1]) / 1e6}ms`);
+        retur
+>>> VLS_BG_BASE64 hits(capped): 0
+=== renderer backgroundImage @1264129
+s"))),c={root:{display:"block",backgroundSize:"cover",backgroundRepeat:"no-repeat",backgroundPosition:"center"},media:{width:"100%"}};n.styles=c;var p=["video","audio","picture","iframe","img"];function m(e){var n=e.classes,t=e.className,o=e.component,d=e.image,c=e.src,m=e.style,f=(0,s.default)(e,["classes","className","component","image","src","style"]),h=-1!==p.indexOf(o),g=!h&&d?(0,i.default)({backgroundImage:'url("'.concat(d,'")')},m):m;return l.default.createElement(o,(0,r.default)({className:(0,u.default)(n.root,(0,a.default)({},n.media,h),t),style:g,src:h?d||c:void 0},f))}m.propTypes={},m.defaultProps={component:"div"};var f=(0,d.default)(c,{name:"MuiCardMedia"})(m);n.default=f},"./node_modules/material-ui/Card/index.js":function(e,n,t){"use strict";var o=t("./node_modules/@babel/ru
+=== renderer backgroundImage @1337895
+backgroundColor:e.palette.error.main,transform:"scaleX(1)"},"&:before":{backgroundColor:a,left:0,bottom:0,content:'""',height:1,position:"absolute",right:0,transition:e.transitions.create("background-color",{duration:e.transitions.duration.shorter}),pointerEvents:"none"},"&:hover:not($disabled):before":{backgroundColor:e.palette.text.primary,height:2},"&$disabled:before":{background:"transparent",backgroundImage:"linear-gradient(to right, ".concat(a," 33%, transparent 0%)"),backgroundPosition:"left top",backgroundRepeat:"repeat-x",backgroundSize:"5px 1px"}},error:{},multiline:{padding:"".concat(e.spacing.unit-2,"px 0 ").concat(e.spacing.unit-1,"px")},fullWidth:{width:"100%"},input:{font:"inherit",color:"currentColor",padding:"".concat(e.spacing.unit-2,"px 0 ").concat(e.spacing.unit-1,"px")
+=== renderer backgroundImage @1412217
+:{position:"relative",overflow:"hidden",height:5},colorPrimary:{backgroundColor:(0,d.lighten)(e.palette.primary.light,.6)},colorSecondary:{backgroundColor:(0,d.lighten)(e.palette.secondary.light,.4)},buffer:{backgroundColor:"transparent"},query:{transform:"rotate(180deg)"},dashed:{position:"absolute",marginTop:0,height:"100%",width:"100%",animation:"buffer 3s infinite linear"},dashedColorPrimary:{backgroundImage:"radial-gradient(".concat((0,d.lighten)(e.palette.primary.light,.6)," 0%, ").concat((0,d.lighten)(e.palette.primary.light,.6)," 16%, transparent 42%)"),backgroundSize:"10px 10px",backgroundPosition:"0px -23px"},dashedColorSecondary:{backgroundImage:"radial-gradient(".concat((0,d.lighten)(e.palette.secondary.light,.4)," 0%, ").concat((0,d.lighten)(e.palette.secondary.light,.6)," 16%
+>>> backgroundImage hits(capped): 3
+=== renderer background-size @1021461
+ursor: pointer;\n position: relative;\n outline: none;\n border: 0;\n padding: 0;\n width: 20px;\n height: 30px;\n /* hide text using text-indent trick, using width value (it\'s enough) */\n text-indent: 20px;\n white-space: nowrap;\n overflow: hidden;\n background-color: transparent;\n background-position: center center;\n background-repeat: no-repeat;\n background-size: 75% 75%;\n opacity: .5;\n *position: absolute;\n *top: 0;\n}\n\n.pika-prev:hover,\n.pika-next:hover {\n opacity: 1;\n}\n\n.pika-prev,\n.is-rtl .pika-next {\n float: left;\n background-image: url(\'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAeCAYAAAAsEj5rAAAAUklEQVR42u3VMQoAIBADQf8Pgj+OD9hG2CtONJB2ymQkKe0HbwAP0xucDiQWARITIDEBEnMgMQ8S8+AqBIl6kKgHiXqQqAeJep
+=== renderer background-size @1161500
+}(n,e.composes),delete e.composes,e):e}}};var o,r=(o=t("./node_modules/warning/browser.js"))&&o.__esModule?o:{default:o}},"./node_modules/jss-default-unit/lib/defaultUnits.js":function(e,n,t){"use strict";Object.defineProperty(n,"__esModule",{value:!0}),n.default={"animation-delay":"ms","animation-duration":"ms","background-position":"px","background-position-x":"px","background-position-y":"px","background-size":"px",border:"px","border-bottom":"px","border-bottom-left-radius":"px","border-bottom-right-radius":"px","border-bottom-width":"px","border-left":"px","border-left-width":"px","border-radius":"px","border-right":"px","border-right-width":"px","border-spacing":"px","border-top":"px","border-top-left-radius":"px","border-top-right-radius":"px","border-top-width":"px","border-width":
+=== renderer background-size @1166681
+allbacks[d],n,!0);continue}e[a]=i(u,a,r.propArray),e[a].length||delete e[a]}}else if("object"===(void 0===u?"undefined":o(u))){if("fallbacks"===a){e.fallbacks=l(e.fallbacks,n,!0);continue}e[a]=s(u,a,n,t),e[a].length||delete e[a]}else""===e[a]&&delete e[a]}return e}},"./node_modules/jss-expand/lib/props.js":function(e,n,t){"use strict";Object.defineProperty(n,"__esModule",{value:!0}),n.propArray={"background-size":!0,"background-position":!0,border:!0,"border-bottom":!0,"border-left":!0,"border-top":!0,"border-right":!0,"border-radius":!0,"border-image":!0,"border-width":!0,"border-style":!0,"border-color":!0,"box-shadow":!0,flex:!0,margin:!0,padding:!0,outline:!0,"transform-origin":!0,transform:!0,transition:!0},n.propArrayInObj={position:!0,size:!0},n.propObj={padding:{top:0,right:0,botto
+>>> background-size hits(capped): 3
+=== renderer vlscontent @927342
+ntent-wraper {\r\n overflow: auto;\r\n position: relative;\r\n height: -webkit-fill-available;\r\n}\r\n\r\n.setting-print #preview-content {\r\n display: flex;\r\n justify-content: center;\r\n width: auto;\r\n overflow: auto;\r\n margin: 0 auto;\r\n position: relative;\r\n}\r\n\r\n.setting-print #content-wraper {\r\n transform-origin: top;\r\n}\r\n\r\n.setting-print #vlscontent {\r\n justify-content: unset;\r\n}\r\n\r\n.htCheckboxRendererInput {\r\n width: 20px;\r\n height: 20px;\r\n}\r\n\r\n.bg-red {\r\n background-color: red !important;\r\n}\r\n\r\n.value-center {\r\n text-align: center;\r\n}\r\n\r\n.value-center input[type='checkbox']:after{\r\n line-height: 1.5em;\r\n content: '';\r\n display: inline-block;\r\n width: 16px;\r\n 
+>>> vlscontent hits(capped): 1
+=== NewTabTinChu/config.js (decoded)
+import sortBy from 'lodash/sortBy';
+import { getSuggestionRecomendation, captalizeString } from '../../../core/Utils';
+import {
+  convertName,
+  createDefaultDataWithRowsAndColums,
+  convertNgayThangNamSinh,
+} from '../../../core/data/FamilyManager';
+
+export const rowNum = 150;
+export const colNum = 20;
+
+export const TinChuConfig = {
+  ID: {
+    id: 0,
+    name: 'Id',
+    type: null,
+    width: 0,
+  },
+  IN: {
+    id: 1,
+    name: 'In',
+    type: 'checkbox',
+    width: 30,
+  },
+  CHUHO: {
+    id: 2,
+    name: '* Chủ hộ',
+    type: 'checkbox',
+    width: 40,
+  },
+  XUNGHO: {
+    id: 3,
+    name: 'Xưng hô',
+    type: 'auto-complete',
+    width: 90,
+  },
+  HOTEN: {
+    id: 4,
+    name: '* Họ tên',
+    type: null,
+    width: 150,
+  },
+  NAMSINH: {
+    id: 6,
+    name: 'Năm sinh (Tuổi âm)',
+    type: 'numeric',
+    width: 70,
+  },
+  GIOITINH: {
+    id: 5,
+    name: 'Giới tính',
+    type: 'auto-complete',
+    width: 60,
+  },
+  NGAYSINH: {
+    id: 7,
+    name: 'Ngày sinh',
+    type: 'numeric',
+    width: 50,
+  },
+  THANGSINH: {
+    id: 8,
+    name: 'Tháng sinh',
+    type: 'numeric',
+    width: 50,
+  },
+  VAITRO: {
+    id: 9,
+    name: 'Vai trò',
+    type: 'auto-complete',
+    width: 60,
+  },
+  TUOICHUOC: {
+    id: 10,
+    name: 'Tuổi chuộc (AL)',
+    type: 'numeric',
+    width: 70,
+  },
+  PHAPDANH: {
+    id: 11,
+    name: 'Pháp danh',
+    type: null,
+    width: 100,
+  },
+  NGACHSORIENG: {
+    id: 12,
+    name: 'Ngạch sớ riêng',
+    type: 'auto-complete',
+    width: 150,
+  },
+  HOTENNOM: {
+    id: 13,
+    name: 'Họ tên \n(nho)',
+    type: 'readOnly',
+    width: 70,
+  },
+  PHAPDANHNOM: {
+    id: 14,
+    name: 'Pháp danh (nho)',
+    type: 'readOnly',
+    width: 70,
+  },
+  NAMAM: {
+    id: 15,
+    name: 'Năm âm',
+    type: 'readOnly',
+    width: 80,
+  },
+  TUOIAM: {
+    id: 16,
+    name: 'Tuổi âm',
+    type: 'readOnly',
+    width: 80,
+  },
+  SAO: {
+    id: 17,
+    name: 'Sao',
+    type: 'readOnly',
+    width: 80,
+  },

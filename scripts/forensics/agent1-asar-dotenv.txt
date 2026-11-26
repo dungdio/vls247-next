@@ -1,0 +1,43 @@
+BASE_URL=http://localhost:8080
+VLS_DBNAME=vls
+MONGODB_URI=mongodb://127.0.0.1:7102/vls
+# port mongodb dùng khi chạy lệnh mongoimport hoặc mongoexport
+MONGODB_PORT=7102
+# log level trong file db.log
+MONGODB_LOGLEVEL=error
+# port của API service
+VLS_SERVICES_PORT=10012
+# tên của file chứa data mẫu khi import dữ liệu vào db
+VLS_DBNAME_SAMPLE=vlsdb.gz
+PHANTOM_PDF_CONVERSION_HOST=127.0.0.1
+# hiển thị menu kể cả khi build ra product
+FORCE_MENU_DEBUG=false
+DEBUG_PROD=false
+# validate các tham số cấu hình style của template (fontsize, margin, ...)
+VALIDATE_PRESET_TEMPLATE=false
+# revision của Chromium hỗ trợ bởi thư viện Puppeteer
+PUPPETEER_CHROMIUM_REVISION=588429
+# validate các tham số cấu hình style của template (fontsize, margin, ...)
+SHARED_SECRET_KEY=ssh
+ISSUER=vls.vietlac.com
+# thời gian token valid (tính theo giây)
+TOKEN_VALID_DURATION=30
+# thư mục chứa printer.dll (cần thiết khi dùng với Electron)
+#PRINTER_DLL_DIR=''
+# cấu hình tự động suggest địa chỉ, giá trị tối thiểu phải là 2, mặc định nên là 100
+TOP_ADD_RECENT=2
+# để disable địa chỉ thì set ngưỡng về 0, mặc định nên là 35
+EDIT_DISTANCE_THRESHOLD=0
+DVHC_NON_FLIP=quốc,thành phố,thành,tỉnh,tỉnh lỵ,tỉnh lị,quận,huyện,huyện đảo,phường,xã,thị xã,thị trấn,trấn,thôn
+# thời gian cache lòng sớ được render (tính theo giây), nếu thiết lập 0 thì sẽ cache mãi đến khi app bị tắt
+# thời gian cache không nên thiết lập quá lâu, mặc định là 5 phút
+RENDER_TEMPLATE_CACHED_TTL=1
+# lựa chọn query lên ES hay Mongo
+SEARCH_WITH_ES=false
+# ngắt hoạt động của ES plugin nếu đang cắm vào Mongoose
+VLS_SKIP_ES=true
+# 2:debug, 3:info, 5:error
+VLS_LOGLEVEL=5
+# env version 5.0
+BASE_URL_V5=https://vlm.vietlacapi.com/api/v1
+DEV_API_KEY=25d672cddecfba05bfb6bf3eebb24066

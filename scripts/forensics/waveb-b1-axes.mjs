@@ -1,0 +1,25 @@
+import p from "mongodb";
+const mongodb = p.default ?? p;
+const c = new mongodb.MongoClient("mongodb://127.0.0.1:7102", { useUnifiedTopology: true });
+await c.connect();
+const db = c.db("vls2");
+const P = db.collection("persons");
+const total = await P.countDocuments();
+const gEmpty = await P.countDocuments({ gender: {} });
+const gMale = await P.countDocuments({ "gender.male": true });
+const gFemale = await P.countDocuments({ "gender.female": true });
+const gKeys = await P.aggregate([{ $group: { _id: { $objectToArray: "$gender" }, n: { $sum: 1 } } }]).toArray().catch(e => "ERR:" + e.message);
+const yBad = await P.countDocuments({ "birth.year": { $in: ["", "0", "00", "0000", null] } });
+const yOk = await P.countDocuments({ "birth.year": { $nin: ["", "0", "00", "0000", null] } });
+const dBad = await P.countDocuments({ "birth.day": { $in: ["", "0", "00", null] } });
+const printable = await P.countDocuments({ printable: true });
+console.log(JSON.stringify({ total, gEmpty, gMale, gFemale, yBad, yOk, dBad, printable }));
+console.log("gender key sets", JSON.stringify(gKeys).slice(0, 300));
+const hh = await db.collection("households").aggregate([{ $group: { _id: null, min: { $min: "$personCount" }, max: { $max: "$personCount" }, avg: { $avg: "$personCount" }, n: { $sum: 1 } } }]).toArray();
+console.log("households personCount", JSON.stringify(hh));
+const hhDist = await db.collection("households").aggregate([{ $bucketAuto: { groupBy: "$personCount", buckets: 5 } }]).toArray();
+console.log("hh buckets", JSON.stringify(hhDist));
+// cellsConfigRuntime usage: any stored overrides?
+const ov = await db.collection("soOverrides").countDocuments().catch(() => "ERR");
+console.log("soOverrides", ov);
+await c.close();

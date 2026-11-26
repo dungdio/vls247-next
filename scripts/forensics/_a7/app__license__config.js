@@ -1,0 +1,1 @@
+e,t,r){"use strict";e.exports.config={apiEndPoint:"http://license.vietlacso.com:4567",requestTimeout:3e4,checkLicenseServerPort:6789,X_Api_Key_PRODUCTION:"003_2024_systemauth_provac899a6e0b76bfe2b3aef3c5e1270b3e3fb1e638b195797341a0f0c8487a6041",endPointV5:"https://vlm.vietlacapi.com/api/v1",endPoint247:"https://vlm.vietlacapi.com/api/v1"}},

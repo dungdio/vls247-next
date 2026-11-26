@@ -1,0 +1,1 @@
+e,t,r){"use strict";e.exports.ACTIVATED_TIME_KEY="ACTIVED_TIME",e.exports.CLOUD_SERVICE="CLOUD_SERVICE",e.exports.ONE_YEAR_TIME_STAMP=31536e3,e.exports.ALREADY_USED="alreadyUsed",e.exports.ACTIVE="active"},

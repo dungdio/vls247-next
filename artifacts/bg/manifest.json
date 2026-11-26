@@ -1,0 +1,87 @@
+{
+  "source": "C:/Users/THHTP/vls247-next/analysis/main.prod.js",
+  "sourceBytes": 21129006,
+  "sourceSha256": "e563e190b897f18735aef40cc6c3f4de376fecc43ea40119c2bd33386aecca5b",
+  "moduleRange": [
+    1523941,
+    2291114
+  ],
+  "generatedAt": "2026-11-25T22:04:39.019Z",
+  "images": [
+    {
+      "key": "a3s",
+      "mime": "jpeg",
+      "b64Chars": 130284,
+      "dataUriChars": 130307,
+      "bytes": 97711,
+      "w": 1776,
+      "h": 1134,
+      "megapixels": 2.014,
+      "sha256": "ce21ae78478ba1c1ac3d83c4d0850952a425ad705a855191032bf9d4f29d0cdc",
+      "md5": "28220707ec8582c883aa20e34884f59e",
+      "file": "artifacts/bg/a3s.jpg",
+      "bundleOffsetOfModule": 1523941,
+      "bundleOffsetOfBase64": 1524103
+    },
+    {
+      "key": "a3",
+      "mime": "jpeg",
+      "b64Chars": 123804,
+      "dataUriChars": 123827,
+      "bytes": 92853,
+      "w": 1587,
+      "h": 1134,
+      "megapixels": 1.8,
+      "sha256": "684aafdbc4f0453da87e3d62e28813049ab4d5e6b815b40d465d3ee231e6726d",
+      "md5": "9bd5238651c8e7702da8455d9f56be20",
+      "file": "artifacts/bg/a3.jpg",
+      "bundleOffsetOfModule": 1523941,
+      "bundleOffsetOfBase64": 1654416
+    },
+    {
+      "key": "a2",
+      "mime": "jpeg",
+      "b64Chars": 182308,
+      "dataUriChars": 182331,
+      "bytes": 136729,
+      "w": 2245,
+      "h": 1587,
+      "megapixels": 3.563,
+      "sha256": "2a2ae04b49c1212f67573bc7630e2b7ed43f071e9bf9aafca5442ef15a7dbfc4",
+      "md5": "c2e873e537a11eb7c3b6d5fbed22d925",
+      "file": "artifacts/bg/a2.jpg",
+      "bundleOffsetOfModule": 1523941,
+      "bundleOffsetOfBase64": 1778249
+    },
+    {
+      "key": "long",
+      "mime": "jpeg",
+      "b64Chars": 139672,
+      "dataUriChars": 139695,
+      "bytes": 104754,
+      "w": 2079,
+      "h": 1134,
+      "megapixels": 2.358,
+      "sha256": "86be85caa8a3ecc9de6a26326dffdf361b962503a4935dd96e7790632a5926b2",
+      "md5": "85942737888e49211a4a2a9928393989",
+      "file": "artifacts/bg/long.jpg",
+      "bundleOffsetOfModule": 1523941,
+      "bundleOffsetOfBase64": 1960588
+    },
+    {
+      "key": "super_long",
+      "mime": "jpeg",
+      "b64Chars": 190792,
+      "dataUriChars": 190815,
+      "bytes": 143094,
+      "w": 3024,
+      "h": 1134,
+      "megapixels": 3.429,
+      "sha256": "1d6d34e7aadb463c333520170cd5ffd722834389f9ddf95d7b43a8cef5a9a0b2",
+      "md5": "f41baddf71b89ef01b98e8481d86d587",
+      "file": "artifacts/bg/super_long.jpg",
+      "bundleOffsetOfModule": 1523941,
+      "bundleOffsetOfBase64": 2100297
+    }
+  ]
+}

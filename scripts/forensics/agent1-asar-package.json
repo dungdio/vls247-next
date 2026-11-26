@@ -1,0 +1,29 @@
+{
+  "name": "vls",
+  "productName": "Việt Lạc Sớ 24.7",
+  "version": "0.0.26",
+  "buildVersion": "1427",
+  "copyright": "Bản quyền Việt Lạc Sớ © năm 2025",
+  "description": "Phần mềm viết sớ Hán Nôm tự động 24.7",
+  "main": "./main.prod.js",
+  "author": {
+    "name": "VLS Software",
+    "email": "hoangtran@vilapa.com",
+    "url": "https://vietlacso.com"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "bagpipes": "^0.1.2",
+    "bufferutil": "^3.0.5",
+    "edge-js": "^10.3.1",
+    "electron-edge-js": "^8.3.8",
+    "electron-store": "^2.0.0",
+    "ffi": "^2.3.0",
+    "is-online": "^8.0.0",
+    "licham": "^1.1.0",
+    "socket.io-client": "^2.1.1",
+    "swagger-node-runner": "^0.7.3",
+    "utf-8-validate": "^4.0.2",
+    "uws": "^10.148.1"
+  }
+}

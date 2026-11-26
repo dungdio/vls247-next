@@ -240,10 +240,28 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
             year: { type: 'string', maxLength: 4 },
         },
     };
+    /**
+     * Form gốc chỉ có MỘT ô "Họ tên" (cột HOTEN, `NewTabTinChu/config.js:37-42`).
+     * Client gửi `fullName`; tách họ/đệm/tên do engine làm, cùng luật với bản gốc.
+     */
+    const normalizePersonName = (body) => {
+        if (!body || !Object.prototype.hasOwnProperty.call(body, 'fullName')) return body;
+        const fullNameText = String(body.fullName || '').trim();
+        const out = { ...body };
+        delete out.fullName;
+        if (fullNameText) {
+            out.properName = engine.parseFullName(fullNameText);
+            out.nameRaw = fullNameText;
+        }
+        return out;
+    };
+
     const personBody = {
         type: 'object',
         additionalProperties: false,
         properties: {
+            // form gốc: MỘT ô "Họ tên" — tách họ/đệm/tên do engine quyết định
+            fullName: { type: 'string', maxLength: 200 },
             properName: {
                 type: 'object',
                 additionalProperties: false,
@@ -283,11 +301,12 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     app.post('/v1/households/:id/persons', { preHandler: authenticate, schema: { body: personBody } }, async (req, reply) => {
         const hh = await loadHousehold(req, reply, req.params.id);
         if (!hh) return;
-        const pn = req.body.properName || {};
-        if (!String(pn.lastname || '').trim() && !String(req.body.nameRaw || '').trim()) {
-            return fail(reply, 400, 'VALIDATION', 'Cần tên (properName.lastname hoặc nameRaw)');
+        const body = normalizePersonName(req.body);
+        const pn = body.properName || {};
+        if (!String(pn.lastname || '').trim() && !String(body.nameRaw || '').trim()) {
+            return fail(reply, 400, 'VALIDATION', 'Cần tên (fullName, properName.lastname hoặc nameRaw)');
         }
-        const person = await repo.createPerson(hh, req.body);
+        const person = await repo.createPerson(hh, body);
         // Đếm lại từ render store: personCount là số tín chủ engine thực sự đưa vào sớ
         // (printable+active), nên phải lấy cùng nguồn, không tự $inc.
         const personCount = await repo.countPersons(hh);
@@ -310,7 +329,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         // Quyền: hộ sở hữu tín chủ phải thuộc tenant trong token (không tin id client gửi).
         const hh = await households.findOne({ legacyId: hid, tenantId: req.user.tenantId });
         if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy tín chủ');
-        const r = await repo.patchPerson(hh, req.params.id, req.body);
+        const r = await repo.patchPerson(hh, req.params.id, normalizePersonName(req.body));
         await households.updateOne({ _id: hh._id }, { $set: { updatedAt: new Date() } });
         return sendRepo(reply, r, ({ person }) => person);
     });

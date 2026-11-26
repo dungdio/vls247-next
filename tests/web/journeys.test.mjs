@@ -52,7 +52,7 @@ after(async () => {
             const tenants = users.map((u) => u.tenantId);
             await col('households').deleteMany({ emailTag: MARKER });
             await col('persons').deleteMany({ properName: { midname: MARKER, lastname: MARKER } });
-            await col('tinchus').deleteMany({ 'properName.midname': MARKER });
+            await col('tinchus').deleteMany({ nameRaw: new RegExp(MARKER) });
             await col('khachhangs').deleteMany({ name: new RegExp(MARKER) });
             await col('soOverrides').deleteMany({ tenantId: { $in: tenants } });
             await col('printJobs').deleteMany({ tenantId: { $in: tenants } });
@@ -91,10 +91,9 @@ async function newHousehold(page, name) {
 
 async function addPerson(page, lastname, midname) {
     await page.click('[data-add-person]');
-    await page.waitForSelector('#pf-last');
-    await page.fill('#pf-last', lastname);
-    await page.fill('#pf-mid', midname);
-    await page.fill('#pf-sur', 'Trần');
+    await page.waitForSelector('#pf-name');
+    // Form gốc chỉ có MỘT ô "Họ tên": họ tên đầy đủ, engine tự tách họ/đệm/tên.
+    await page.fill('#pf-name', `Trần ${midname} ${lastname}`);
     await page.fill('#pf-year', '1950');
     await page.check('#pf input[name="isHead"]');
     await page.click('#pf-save');
@@ -132,6 +131,13 @@ test('Journey 1+3: hộ + tín chủ Hán/Nôm, ô chữ riêng, preview, PDF', 
     assert.ok(frame, 'phải có iframe preview');
     await frame.waitForSelector('body', { timeout: 20000 });
     assert.ok((await frame.content()).length > 500, 'HTML sớ phải có nội dung');
+    // Nền giấy vàng của bản gốc là CSS do editor (client) gán từ window.VLS_BG_BASE64,
+    // nên phải kiểm trên DOM đã render, không chỉ chuỗi HTML.
+    const paperBg = await frame.evaluate(() => {
+        const el = document.querySelector('#vlscontent');
+        return el ? getComputedStyle(el).backgroundImage : '';
+    });
+    assert.match(paperBg, /url\("?data:image\/jpeg;base64,/, 'khung sớ phải có nền giấy JPEG');
 
     // Sửa một ô chữ (override riêng bản sớ này).
     await page.click('.tab[data-tab="cells"]');
@@ -281,15 +287,15 @@ test('Journey 5: hai tab sửa cùng tín chủ -> tab sau thấy xung đột, d
 
     // Tab A đổi tên trước.
     await page.click('[data-person-item] [data-edit-person]');
-    await page.waitForSelector('#pf-last');
-    await page.fill('#pf-last', 'Văn Mới');
+    await page.waitForSelector('#pf-name');
+    await page.fill('#pf-name', `Trần ${MARKER} Văn Mới`);
     await page.click('#pf-save');
     await page.waitForSelector('#pf', { state: 'detached' });
 
     // Tab B giữ rev cũ (đã load trước) -> lưu phải bị chặn và báo rõ.
     await tabB.click('[data-person-item] [data-edit-person]');
-    await tabB.waitForSelector('#pf-last');
-    await tabB.fill('#pf-last', 'Văn B');
+    await tabB.waitForSelector('#pf-name');
+    await tabB.fill('#pf-name', `Trần ${MARKER} Văn B`);
     await tabB.click('#pf-save');
     await tabB.waitForSelector('[data-err="form"]:not([hidden])', { timeout: 10000 });
     assert.match(await tabB.textContent('[data-err="form"]'), /sửa ở nơi khác/i, 'phải báo xung đột, không ghi đè im lặng');

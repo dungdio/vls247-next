@@ -379,34 +379,48 @@ export async function mountHousehold({ main, params, setTitle, setActions, setBa
         }
     }
 
-    function personForm(person) {
+    async function personForm(person) {
         if (document.querySelector('dialog[open] #pf')) return; // tránh mở chồng
         const isNew = !person;
         const p = person || { properName: {}, dob: {}, vaiTro: '', tuoiChuoc: 0, printable: true, isHead: false, rev: 0 };
+        // Bản gốc lấy danh sách giới tính từ từ điển `GioiTinh` (4 bản ghi dùng trường qn/nom)
+        // và xưng hô từ `XungHo`. Xưng hô KHÔNG phải field trang trí: mẫu Phúc Thọ bật
+        // "Xưng hô: true" nên chuỗi này vào thẳng `<danh sách tín chủ>` của tờ sớ.
+        let genders = [];
+        let xungHos = [];
+        try { genders = (await API.dict.list('GioiTinh')).items || []; } catch { genders = []; }
+        try { xungHos = (await API.dict.list('XungHo')).items || []; } catch { xungHos = []; }
+        const nameValue = p.nameRaw
+            || [p.properName?.surname, p.properName?.midname, p.properName?.lastname].filter(Boolean).join(' ');
+        const dictOptions = (items, selectedId, extraBlank) => [extraBlank]
+            .concat(items.map((it) => `<option value="${esc(it.id)}" ${it.id === selectedId ? 'selected' : ''}>${esc(it.qn || it.nom || it.id)}${it.nom ? ` (${esc(it.nom)})` : ''}</option>`))
+            .join('');
+        const genderOpts = dictOptions(genders, p.gioiTinhId, '<option value="">Không chọn</option>');
+        const xungHoOpts = dictOptions(xungHos, p.xungHoId, '<option value="">Không dùng</option>');
         const el = document.createElement('dialog');
         el.innerHTML = `
           <form class="dialog-body" id="pf" novalidate>
             <h2>${isNew ? 'Thêm tín chủ' : 'Sửa tín chủ'}</h2>
             <div class="field">
-              <label for="pf-last">Tên</label>
-              <input id="pf-last" name="lastname" value="${esc(p.properName?.lastname || '')}" maxlength="60" required />
-              <span class="err" data-err="lastname" hidden></span>
+              <label for="pf-name">Họ tên</label>
+              <input id="pf-name" name="fullName" value="${esc(nameValue)}" maxlength="200" required />
+              <span class="err" data-err="fullName" hidden></span>
             </div>
             <div class="field">
-              <label for="pf-mid">Đệm</label>
-              <input id="pf-mid" name="midname" value="${esc(p.properName?.midname || '')}" maxlength="120" />
+              <label for="pf-gender">Giới tính</label>
+              <select id="pf-gender" name="gioiTinhId">${genderOpts}</select>
             </div>
             <div class="field">
-              <label for="pf-sur">Họ</label>
-              <input id="pf-sur" name="surname" value="${esc(p.properName?.surname || '')}" maxlength="60" />
+              <label for="pf-xungho">Xưng hô</label>
+              <select id="pf-xungho" name="xungHoId">${xungHoOpts}</select>
             </div>
             <div class="row">
+              <div class="field grow"><label for="pf-year">Năm sinh (Tuổi âm)</label>
+                <input id="pf-year" name="year" value="${esc(p.dob?.year || '')}" maxlength="4" inputmode="numeric" /></div>
               <div class="field grow"><label for="pf-day">Ngày sinh</label>
                 <input id="pf-day" name="day" value="${esc(p.dob?.day || '')}" maxlength="2" inputmode="numeric" /></div>
-              <div class="field grow"><label for="pf-month">Tháng</label>
+              <div class="field grow"><label for="pf-month">Tháng sinh</label>
                 <input id="pf-month" name="month" value="${esc(p.dob?.month || '')}" maxlength="2" inputmode="numeric" /></div>
-              <div class="field grow"><label for="pf-year">Năm</label>
-                <input id="pf-year" name="year" value="${esc(p.dob?.year || '')}" maxlength="4" inputmode="numeric" /></div>
             </div>
             <div class="row">
               <div class="field grow"><label for="pf-role">Vai trò</label>
@@ -437,22 +451,20 @@ export async function mountHousehold({ main, params, setTitle, setActions, setBa
             e.preventDefault();
             const f = el.querySelector('#pf');
             const body = {
-                properName: {
-                    lastname: f.lastname.value.trim(),
-                    midname: f.midname.value.trim(),
-                    surname: f.surname.value.trim(),
-                },
+                fullName: f.fullName.value.trim(),
+                gioiTinhId: f.gioiTinhId.value || null,
+                xungHoId: f.xungHoId.value || null,
                 dob: { day: f.day.value.trim(), month: f.month.value.trim(), year: f.year.value.trim() },
                 vaiTro: f.vaiTro.value.trim(),
                 tuoiChuoc: Math.max(0, Math.min(200, Number(f.tuoiChuoc.value) || 0)),
                 isHead: f.isHead.checked,
                 printable: f.printable.checked,
             };
-            if (!body.properName.lastname) {
-                const err = el.querySelector('[data-err="lastname"]');
-                err.textContent = 'Nhập tên.';
+            if (!body.fullName) {
+                const err = el.querySelector('[data-err="fullName"]');
+                err.textContent = 'Nhập họ tên.';
                 err.hidden = false;
-                el.querySelector('#pf-last').setAttribute('aria-invalid', 'true');
+                el.querySelector('#pf-name').setAttribute('aria-invalid', 'true');
                 return;
             }
             await busy(el.querySelector('#pf-save'), async () => {
@@ -472,7 +484,7 @@ export async function mountHousehold({ main, params, setTitle, setActions, setBa
                 }
             });
         });
-        setTimeout(() => el.querySelector('#pf-last').focus(), 30);
+        setTimeout(() => el.querySelector('#pf-name')?.focus(), 30);
     }
 
     async function delPerson(person) {

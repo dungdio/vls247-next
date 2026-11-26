@@ -104,10 +104,25 @@ export async function mountEditor({ main, params, setTitle, setActions, setBack 
                 pv.querySelector('[data-retry]')?.addEventListener('click', () => renderPreview({ force: true }));
                 return;
             }
-            pv.innerHTML = `<iframe class="preview-frame" id="ed-iframe" title="Bản sớ" sandbox="allow-same-origin"></iframe>`;
+            pv.innerHTML = `<iframe class="preview-frame" id="ed-iframe" title="Bản sớ" sandbox="allow-same-origin allow-scripts"></iframe>`;
             const f = pv.querySelector('#ed-iframe');
+            // bản gốc: editor.min.js gán CSS nền sau khi iframe nạp xong (HTML chỉ mang window.VLS_BG_BASE64)
+            f.addEventListener('load', () => applyPaperBackground(f), { once: true });
             f.srcdoc = state.previewHtml;
             applyZoom();
+        };
+        const applyPaperBackground = (f) => {
+            try {
+                const bg = f.contentWindow && f.contentWindow.VLS_BG_BASE64;
+                const sheet = f.contentDocument && f.contentDocument.getElementById('vlscontent');
+                if (!bg || !sheet) return;
+                sheet.style.backgroundImage = `url("${bg}")`;
+                sheet.style.backgroundRepeat = 'no-repeat';
+                sheet.style.backgroundPosition = 'center';
+                sheet.style.backgroundSize = 'cover';
+            } catch {
+                /* không truy cập được iframe thì bỏ qua, preview vẫn hiển thị */
+            }
         };
         const applyZoom = () => {
             const f = pv.querySelector('#ed-iframe');

@@ -1,0 +1,571 @@
+{
+ "asar": "C:\\Users\\THHTP\\Downloads\\vlso247\\x\\VLSo247\\resources\\app.asar",
+ "maps": 62,
+ "totalSources": 255,
+ "out": "C:\\Users\\THHTP\\vls247\\src-renderer",
+ "buckets": {
+  "app/components/SettingPage": {
+   "files": 9,
+   "bytes": 66465
+  },
+  "app/components/UI": {
+   "files": 27,
+   "bytes": 85948
+  },
+  "app/containers/SettingPage": {
+   "files": 10,
+   "bytes": 11335
+  },
+  "app/core/Utils": {
+   "files": 4,
+   "bytes": 2765
+  },
+  "app/core/data": {
+   "files": 6,
+   "bytes": 13441
+  },
+  "app/core": {
+   "files": 4,
+   "bytes": 6521
+  },
+  "app/images": {
+   "files": 3,
+   "bytes": 163351
+  },
+  "app/utils": {
+   "files": 1,
+   "bytes": 608
+  },
+  "app/components/Table": {
+   "files": 5,
+   "bytes": 22518
+  },
+  "app/components/ThongTinSo": {
+   "files": 5,
+   "bytes": 15980
+  },
+  "app/containers/Home": {
+   "files": 13,
+   "bytes": 39048
+  },
+  "app/containers/SplashScreen": {
+   "files": 5,
+   "bytes": 2951
+  },
+  "app/components/SettingPrint": {
+   "files": 1,
+   "bytes": 2274
+  },
+  "app/containers/ChonInPage": {
+   "files": 3,
+   "bytes": 2381
+  },
+  "app/containers/SettingPrint": {
+   "files": 5,
+   "bytes": 20079
+  },
+  "app/containers/ThongTinSo": {
+   "files": 40,
+   "bytes": 192701
+  },
+  "app/containers/PrintPage": {
+   "files": 10,
+   "bytes": 49735
+  },
+  "app/containers/TaiNguyenPage": {
+   "files": 34,
+   "bytes": 121993
+  },
+  "webpack": {
+   "files": 6,
+   "bytes": 10775
+  },
+  "app": {
+   "files": 1,
+   "bytes": 2042
+  },
+  "app/containers/App": {
+   "files": 6,
+   "bytes": 7693
+  },
+  "app/containers/NotFoundPage": {
+   "files": 1,
+   "bytes": 384
+  },
+  "src": {
+   "files": 5,
+   "bytes": 25677
+  },
+  "src/schemes": {
+   "files": 5,
+   "bytes": 10843
+  },
+  "(root)": {
+   "files": 4,
+   "bytes": 610330
+  },
+  "lib": {
+   "files": 5,
+   "bytes": 24719
+  },
+  "~/parseuri": {
+   "files": 1,
+   "bytes": 1335
+  },
+  "~/debug/src": {
+   "files": 2,
+   "bytes": 10804
+  },
+  "~/process": {
+   "files": 1,
+   "bytes": 5521
+  },
+  "~/ms": {
+   "files": 1,
+   "bytes": 2860
+  },
+  "~/socket.io-parser": {
+   "files": 3,
+   "bytes": 13144
+  },
+  "~/component-emitter": {
+   "files": 1,
+   "bytes": 3292
+  },
+  "~/isarray": {
+   "files": 1,
+   "bytes": 234
+  },
+  "~/engine.io-client/lib": {
+   "files": 9,
+   "bytes": 49864
+  },
+  "~/has-cors": {
+   "files": 1,
+   "bytes": 499
+  },
+  "~/engine.io-parser/lib": {
+   "files": 3,
+   "bytes": 21940
+  },
+  "~/has-binary2": {
+   "files": 1,
+   "bytes": 1565
+  },
+  "~/arraybuffer.slice": {
+   "files": 1,
+   "bytes": 837
+  },
+  "~/after": {
+   "files": 1,
+   "bytes": 785
+  },
+  "(webpack)/buildin": {
+   "files": 1,
+   "bytes": 360
+  },
+  "~/base64-arraybuffer/lib": {
+   "files": 1,
+   "bytes": 2026
+  },
+  "~/blob": {
+   "files": 1,
+   "bytes": 2297
+  },
+  "~/parseqs": {
+   "files": 1,
+   "bytes": 847
+  },
+  "~/component-inherit": {
+   "files": 1,
+   "bytes": 258
+  },
+  "~/yeast": {
+   "files": 1,
+   "bytes": 1452
+  },
+  "~/indexof": {
+   "files": 1,
+   "bytes": 301
+  },
+  "~/to-array": {
+   "files": 1,
+   "bytes": 319
+  },
+  "~/component-bind": {
+   "files": 1,
+   "bytes": 583
+  },
+  "~/backo2": {
+   "files": 1,
+   "bytes": 1500
+  },
+  "support": {
+   "files": 1,
+   "bytes": 102
+  }
+ },
+ "perMap": [
+  {
+   "entry": "main.prod.js.map",
+   "status": "extract-failed"
+  },
+  {
+   "entry": "dist\\0.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 381,
+   "written": 0
+  },
+  {
+   "entry": "dist\\1.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 23,
+   "written": 0
+  },
+  {
+   "entry": "dist\\10.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 42,
+   "written": 0
+  },
+  {
+   "entry": "dist\\11.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 32,
+   "written": 32
+  },
+  {
+   "entry": "dist\\12.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 26,
+   "written": 20
+  },
+  {
+   "entry": "dist\\13.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 5,
+   "written": 5
+  },
+  {
+   "entry": "dist\\14.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 13,
+   "written": 8
+  },
+  {
+   "entry": "dist\\15.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 5,
+   "written": 0
+  },
+  {
+   "entry": "dist\\2.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 67,
+   "written": 0
+  },
+  {
+   "entry": "dist\\3.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 37,
+   "written": 0
+  },
+  {
+   "entry": "dist\\4.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 25,
+   "written": 0
+  },
+  {
+   "entry": "dist\\5.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 21,
+   "written": 8
+  },
+  {
+   "entry": "dist\\6.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 455,
+   "written": 58
+  },
+  {
+   "entry": "dist\\7.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 193,
+   "written": 10
+  },
+  {
+   "entry": "dist\\8.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 178,
+   "written": 0
+  },
+  {
+   "entry": "dist\\9.renderer.prod.js.map",
+   "status": "ok",
+   "sources": 89,
+   "written": 33
+  },
+  {
+   "entry": "dist\\renderer.prod.js.map",
+   "status": "error",
+   "error": "ENOENT: no such file or directory, open 'C:\\Users\\THHTP\\vls247\\src-renderer\\app\\css\\custom.css?d6b6'"
+  },
+  {
+   "entry": "dist\\style.css.map",
+   "status": "ok",
+   "sources": 3,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\ajv\\dist\\ajv.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\object-hash\\dist\\object_hash.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\performance-now\\lib\\performance-now.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\sprintf-js\\dist\\angular-sprintf.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\sprintf-js\\dist\\angular-sprintf.min.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\sprintf-js\\dist\\sprintf.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\sprintf-js\\dist\\sprintf.min.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\index.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\regexps-iri.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\regexps-uri.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\uri.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\util.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\schemes\\http.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\schemes\\https.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\schemes\\mailto.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\schemes\\urn-uuid.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\esnext\\schemes\\urn.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\es5\\uri.all.js.map",
+   "status": "ok",
+   "sources": 11,
+   "written": 10
+  },
+  {
+   "entry": "node_modules\\uri-js\\dist\\es5\\uri.all.min.js.map",
+   "status": "ok",
+   "sources": 11,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\@sindresorhus\\is\\dist\\index.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\bufferutil\\build\\Release\\bufferutil.map",
+   "status": "error",
+   "error": "Unexpected token 'b', \" bufferutil\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\chance\\dist\\chance.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 1
+  },
+  {
+   "entry": "node_modules\\core-js\\client\\core.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\core-js\\client\\library.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\core-js\\client\\shim.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\edge-js\\build\\Release\\edge_coreclr.map",
+   "status": "error",
+   "error": "Unexpected token 'e', \" edge_corec\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\edge-js\\build\\Release\\edge_nativeclr.map",
+   "status": "error",
+   "error": "Unexpected token 'e', \" edge_nativ\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\electron-edge-js\\build\\Release\\edge_coreclr.map",
+   "status": "error",
+   "error": "Unexpected token 'e', \" edge_corec\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\electron-edge-js\\build\\Release\\edge_nativeclr.map",
+   "status": "error",
+   "error": "Unexpected token 'e', \" edge_nativ\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\ffi\\build\\Release\\ffi_bindings.map",
+   "status": "error",
+   "error": "Unexpected token 'f', \" ffi_binding\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\has-symbol-support-x\\lib\\has-symbol-support-x.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\has-to-string-tag-x\\lib\\has-to-string-tag-x.min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\public-ip\\node_modules\\@sindresorhus\\is\\dist\\example.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\public-ip\\node_modules\\@sindresorhus\\is\\dist\\index.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\public-ip\\node_modules\\@sindresorhus\\is\\dist\\source\\index.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\public-ip\\node_modules\\@sindresorhus\\is\\dist\\source\\tests\\test.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  },
+  {
+   "entry": "node_modules\\ref\\build\\Release\\binding.map",
+   "status": "error",
+   "error": "Unexpected token 'b', \" binding\r\n\r\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\socket.io-client\\dist\\socket.io.dev.js.map",
+   "status": "ok",
+   "sources": 44,
+   "written": 44
+  },
+  {
+   "entry": "node_modules\\socket.io-client\\dist\\socket.io.js.map",
+   "status": "ok",
+   "sources": 44,
+   "written": 2
+  },
+  {
+   "entry": "node_modules\\socket.io-client\\dist\\socket.io.slim.dev.js.map",
+   "status": "ok",
+   "sources": 41,
+   "written": 2
+  },
+  {
+   "entry": "node_modules\\socket.io-client\\dist\\socket.io.slim.js.map",
+   "status": "ok",
+   "sources": 41,
+   "written": 2
+  },
+  {
+   "entry": "node_modules\\utf-8-validate\\build\\Release\\validation.map",
+   "status": "error",
+   "error": "Unexpected token 'v', \" validation\"... is not valid JSON"
+  },
+  {
+   "entry": "node_modules\\z-schema\\dist\\ZSchema-browser-min.js.map",
+   "status": "ok",
+   "sources": 1,
+   "written": 0
+  }
+ ]
+}

@@ -74,7 +74,13 @@ test('engine render đúng qua API với dữ liệu đã migrate', { skip }, as
     const body = res.json();
     assert.equal(body.lsname, 'Hà Bá Thủy Quan');
     assert.equal(body.kind, 'html+meta');
-    assert.equal(body.htmlLength, 625971);
+    // Độ dài cũ (625 971) là HTML THIẾU nền giấy. Bản gốc nhúng ảnh nền A3s
+    // (97 711 B -> 130 307 ký tự base64) vào `window.VLS_BG_BASE64`, nên kiểm bằng
+    // dấu hiệu thật thay vì một con số cứng dễ trôi.
+    assert.equal(body.htmlLength, body.html.length);
+    assert.match(body.html, /<script id="vlsscript"/);
+    assert.match(body.html, /window\.VLS_BG_BASE64 = "data:image\/jpeg;base64,\/9j\//);
+    assert.ok(body.htmlLength > 700000, `html quá ngắn cho bản có nền giấy: ${body.htmlLength}`);
     assert.match(body.html, /<div/);
 });
 

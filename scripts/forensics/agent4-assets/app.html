@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>Việt Lạc Sớ 24.7</title>
+  <!-- tailwindcss -->
+   <!-- <link href="./tailwind.min.css" rel="stylesheet"> -->
+  <!-- Insert this line above script imports  -->
+  <script>
+    if (typeof module === 'object') {
+      window.module = module;
+      module = undefined;
+    }
+    window.apiEndPoint = 'http://127.0.0.1:' + (process.env.VLS_SERVICES_PORT || 10012);
+  </script>
+
+  <!-- normal script imports etc  -->
+  <script src="./dist/editor/jquery-3.3.1.min.js"></script>
+  <script src="./dist/editor/jquery-ui.min.js"></script>
+  <script src="./dist/editor/jquery.contextMenu.min.js"></script>
+  <script src="./dist/editor/spectrum.min.js"></script>
+  <script src="./dist/editor/editor.min.js"></script>
+
+  <!-- Insert this line after script imports -->
+  <script>
+    if (window.module) module = window.module;
+  </script>
+  <style>
+    #update-status {
+      display: none;
+      position: sticky;
+      bottom: 0px;
+      /* display: flex; */
+      flex-direction: row;
+    }
+
+    #myProgress {
+      width: 100%;
+      height: 5px;
+      background-color: #ddd;
+      margin-top: 22.5px;
+      margin-right: 10px;
+    }
+
+    #myBar {
+      width: 1%;
+      height: 5px;
+      background-color: #4CAF50;
+    }
+  </style>
+  <style>
+    #advert-container {
+      position: fixed;
+      top: 0;
+      left: 60%;
+      transform: translateX(-50%);
+      z-index: 1299;
+      border-radius: 40;
+      /* display: flex;
+      justify-content: center;
+      align-items: center; */
+    }
+
+    .CircularProgressbar-text {
+      fill: #fff !important;
+      font-size: 14px !important;
+      
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <div id="update-status">
+    <div id="myProgress">
+      <div id="myBar"></div>
+    </div>
+    <p><b id="progress">0%</b></p>
+  </div>
+  <div id="advert-container">
+   
+    <script type='text/javascript'><!--//<![CDATA[
+var m3_u = (location.protocol=='https:'?'https://myad.vietlac.app/cleon/www/delivery/ajs.php':'http://myad.vietlac.app/cleon/www/delivery/ajs.php');
+var m3_r = Math.floor(Math.random()*99999999999);
+if (!document.MAX_used) document.MAX_used = ',';
+document.write ("<scr"+"ipt type='text/javascript' src='"+m3_u);
+document.write ("?zoneid=1&amp;target=_blank");
+document.write ('&amp;cb=' + m3_r);
+if (document.MAX_used != ',') document.write ("&amp;exclude=" + document.MAX_used);
+document.write (document.charset ? '&amp;charset='+document.charset : (document.characterSet ? '&amp;charset='+document.characterSet : ''));
+document.write ("&amp;loc=" + escape(window.location));
+if (document.referrer) document.write ("&amp;referer=" + escape(document.referrer));
+if (document.context) document.write ("&context=" + escape(document.context));
+document.write ("'><\/scr"+"ipt>");
+//]]>--></script><noscript><a href='https://myad.vietlac.app/cleon/www/delivery/ck.php?n=a06d68ef&amp;cb=19001'
+        target='_blank'><img
+          src='https://myad.vietlac.app/cleon/www/delivery/avw.php?zoneid=1&amp;cb=19001&amp;n=a06d68ef' border='0'
+          alt='' /></a></noscript>
+
+  </div>
+
+  <script>
+    {
+      const scripts = [];
+
+      // scripts.push('./dist/editor/jquery-3.3.1.min.js');
+      // scripts.push('./dist/editor/jquery-ui.min.js');
+      // scripts.push('./dist/editor/jquery.contextMenu.min.js');
+      // scripts.push('./dist/editor/spectrum.min.js');
+      // scripts.push('./dist/editor/editor.min.js');
+
+      // Dynamically insert the DLL script in development env in the
+      // renderer process
+      if (process.env.NODE_ENV === 'development') {
+        scripts.push('../dll/renderer.dev.dll.js');
+      }
+      // Dynamically insert the bundled app script in the renderer process
+      const port = process.env.PORT || 1212;
+      scripts.push(
+        (process.env.HOT) ? 'http://localhost:' + port + '/dist/renderer.dev.js' : './dist/renderer.prod.js'
+      );
+
+      document.write(
+        scripts
+          .map(script => `<script defer src="${script}"><\/script>`)
+          .join('')
+      );
+      window.onload = () => {
+        console.log('VlsEditor ready?', VlsEditor !== undefined);
+      }
+    }
+    var Storage = require('electron-store');
+    var electronStore = new Storage();
+    electronStore.set('alreadyUsed', true);
+    electronStore.set('active', false);
+
+    // Listen for messages
+    const { ipcRenderer } = require('electron');
+    var elem = document.getElementById("myBar");
+    ipcRenderer.on('download-progress', function (event, progress) {
+      document.getElementById("progress").textContent = Math.floor(progress) + '%';
+      elem.style.width = progress + '%';
+    });
+    ipcRenderer.on('update-available', function (event, available) {
+      if (available) {
+        document.getElementById('update-status').style.display = 'flex';
+      }
+    })
+  </script>
+</body>
+
+</html>
