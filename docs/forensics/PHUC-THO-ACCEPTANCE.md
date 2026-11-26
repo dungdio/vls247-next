@@ -50,7 +50,12 @@ Sớ `504` (qn) render từ dữ liệu thật do UI tạo:
 
 - Ngày âm đúng: `丙 Bính 午 Ngọ 年 Niên 十 Thập 二 Nhị 月 Nguyệt 初 Sơ 八 Bát 日 Nhật`
   (`ngayCung: 2026-12-08`).
-- Ngạch sớ cố định + mùa cúng: `PHẬT THÁNH CÚNG DƯỠNG…` (nội dung mẫu, không sửa).
+- Ngạch sớ cố định + mùa cúng: `佛 Phật 聖 Thánh 供 Cúng 養 Dưỡng 冬 Đông 天 Thiên 進 Tiến 禮 Lễ 祈 Kỳ 安 An
+  解 Giải 限 Hạn 送 Tống 厄 Ách 除 Trừ 災 Tai …` (`docs/uat/phuctho6/report.json` → `preview.text`).
+  **Đã sửa 2026-11-26**: trước đó `<ngạch sớ cố định>` **không hề render** (port thiếu constant +
+  switch ở `_preprocessDataFillup`); nay port đủ 4 mắt: `constant.js:407`, `loaders.js` (projection
+  `ngachCoDinh:1`), `renderls.js:1517 buildNgachSoCoDinh` + case `:3141`, `template.js:369` +
+  `:2196`; `<mùa cúng>` thay bằng `冬` lấy từ `thongtincung` của hộ.
 - `<danh sách tín chủ>`: `Cháu … 生 壬 寅 年 六 十 五 歲` (xưng hô + can chi + tuổi).
 - `<địa chỉ>`: `越 南 國 社 Xã 辐 Phúc 授 Thọ 邨 Thôn 鞍 Yên 赋 Phú 12` ⇒ địa chỉ **đã điền và đã dịch Hán–Nôm**
   (tìm chuỗi quốc ngữ "Yên Phú" trong text sẽ không thấy — phải tìm dạng Nôm).

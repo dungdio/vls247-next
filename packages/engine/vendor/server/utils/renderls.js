@@ -1431,11 +1431,30 @@ const splitNsNom = nsNom => {
 };
 
 
-const buildNgachSo = (ngachSo, lsName, lsLang, printingConfig) => {
+// bundle gốc (Se // main.prod.js @1467796) thay `<mùa cúng>` / `<tuần cúng>` trong ngạch sớ
+// trước khi chia dòng: nom thì nối liền, qn thì nối bằng dấu cách có đệm hai đầu.
+const applyNgachSoMacros = (text, isNom, cacTTC, lsName, lsLang) => {
+    if (!text || !cacTTC || (!text.includes('<mùa cúng>') && !text.includes('<tuần cúng>'))) return text;
+    let out = text;
+    if (out.includes('<mùa cúng>')) {
+        const mua = buildMuaCung(cacTTC, lsName, lsLang) || {};
+        const rep = isNom ? (mua.nom || []).join('') : ` ${(mua.qn || []).join(' ')} `;
+        out = out.replace(/<mùa cúng>/g, rep);
+    }
+    if (out.includes('<tuần cúng>')) {
+        const tuan = buildTuanCung(cacTTC, lsName, lsLang) || {};
+        const rep = isNom ? (tuan.nom || []).join('') : ` ${(tuan.qn || []).join(' ')} `;
+        out = out.replace(/<tuần cúng>/g, rep);
+    }
+    return out;
+};
+
+const buildNgachSo = (ngachSo, lsName, lsLang, printingConfig, cacTTC) => {
     let nsQn = [];
     let nsNom = [];
     if (ngachSo) {
-        const { nom, qn } = ngachSo;
+        const nom = applyNgachSoMacros(ngachSo.nom, true, cacTTC, lsName, lsLang);
+        const qn = applyNgachSoMacros(ngachSo.qn, false, cacTTC, lsName, lsLang);
         nsNom = splitNsNom(nom); // '-建筑--建筑筑-筑---筑' => [建 , 筑-建 , 筑 , 筑-筑-筑]
         nsQn = (qn || '').split(/\s+/g);
     }
@@ -1450,8 +1469,9 @@ const buildNgachSo = (ngachSo, lsName, lsLang, printingConfig) => {
     let maxWords = maxWordsEachCol || 30;
 
     zip(nsQn, nsNom).forEach(([qn, nom], idx) => {
-        const qnTerms = qn.split(/-+/g);
-        const nomTerms = nom.split(/-+/g);
+        // bundle gốc cũng guard `(e||"").split(...)` vì zip hai mảng khác độ dài trả undefined
+        const qnTerms = (qn || '').split(/-+/g);
+        const nomTerms = (nom || '').split(/-+/g);
         buffNsQn.push(...qnTerms);
         buffNsNom.push(...nomTerms);
         if (buffNsQn.length >= maxWords) {
@@ -1486,6 +1506,19 @@ const buildNgachSoChinh = (cacTTC, lsName, lsLang, printingConfig) => {
     // thông tin cúng mới nhất trong số các thông tin cúng của khách hàng
     const latestTTC = cacTTC ? cacTTC[0] : {};
     return buildNgachSo(latestTTC.nsChinh, lsName, lsLang, printingConfig);
+};
+
+/**
+ * Ngạch sớ cố định (`<ngạch sớ cố định>`) — port từ bundle gốc `main.prod.js` @1497001:
+ * `Ne(e,t,r,n,o,i) => { const s = t&&t[0]||{}; const a = e===undefined ? undefined : (e.isShow ? e : undefined); return Se(a,r,n,o,s,i); }`
+ * Trong đó `e` = `longso.ngachCoDinh` ({qn, nom, isShow}), `t` = cacTTC (dùng cho `<mùa cúng>`/`<tuần cúng>`).
+ * Bản gốc trả mảng rỗng cho mọi lang khi `isShow` falsy hoặc thiếu dữ liệu.
+ */
+const buildNgachSoCoDinh = (ngachCoDinh, cacTTC, lsName, lsLang, printingConfig) => {
+    const ns = ngachCoDinh === undefined || ngachCoDinh === null
+        ? undefined
+        : (ngachCoDinh.isShow ? ngachCoDinh : undefined);
+    return buildNgachSo(ns, lsName, lsLang, printingConfig, cacTTC);
 };
 
 const buildNgachSoRieng = (cacTC, lsName, lsLang, printingConfig) => {
@@ -2747,7 +2780,7 @@ const validateDataOfTag = (data, tabName, message) => {
 /**
  * Build all data for place holders
  */
-export const buildDataOfPlaceholders = async (longsoName, longsoLang, hoGiaDinhId, placeholders, settings, llsRules, groupPrintingConfig) => {
+export const buildDataOfPlaceholders = async (longsoName, longsoLang, hoGiaDinhId, placeholders, settings, llsRules, groupPrintingConfig, ngachCoDinh) => {
     const { contentLayout = {}, printingConfig = {} } = settings;
     // const hoGiaDinh = await readKhachhangById(hoGiaDinhId)
     //     .populate({
@@ -3105,6 +3138,10 @@ export const buildDataOfPlaceholders = async (longsoName, longsoLang, hoGiaDinhI
                 validateDataOfTag(cacTC, 'tín chủ');
                 readyDatastructure[tag] = buildNgachSoRieng(cacTC, tag, longsoName, printingConfig);
                 break;
+            case Tags.CELL_PLACEHOLDER_NGACH_SO_CO_DINH:
+                // `longso.ngachCoDinh` là dữ liệu của mẫu (không phụ thuộc hộ) — không cần validate tín chủ
+                readyDatastructure[tag] = buildNgachSoCoDinh(ngachCoDinh, cacTTC, longsoName, longsoLang, printingConfig);
+                break;
             case Tags.CELL_PLACEHOLDER_PHAT_TRU:
             case Tags.CELL_PLACEHOLDER_PHAT_TRUJ:
             case Tags.CELL_PLACEHOLDER_PHAT_TRUS:
@@ -3320,6 +3357,7 @@ const renderLongso = async (longsoId, hoGiaDinhId, cellsConfigRuntime, groupPrin
                 name,
                 kind,
                 shortUID,
+                ngachCoDinh,
             },
             {
                 printingConfig,
@@ -3342,7 +3380,7 @@ const renderLongso = async (longsoId, hoGiaDinhId, cellsConfigRuntime, groupPrin
         const dataOfPlaceholders = await buildDataOfPlaceholders(
             name, lang, hoGiaDinhId, placeholders,
             { contentLayout, printingConfig },
-            llsConfig, groupPrintingConfig
+            llsConfig, groupPrintingConfig, ngachCoDinh
         );
         // format lại cấu hình cell config runtime
         const cellsCfgRT = formatCellsCRT(cellsConfigRuntime, lang);

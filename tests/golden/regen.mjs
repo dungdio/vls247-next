@@ -2,6 +2,11 @@
 /**
  * Sinh lại `tests/golden/expected.json` từ output hiện tại của engine.
  *
+ * CẢNH BÁO (re-runtime kiểm chứng độc lập, TEAM-re-runtime.md Q4): đây là baseline
+ * **SELF-GENERATED** — pin chống hồi quy, KHÔNG phải reference của bản gốc.
+ * PASS golden chỉ chứng minh "output không đổi so với chính nó", không chứng minh khớp
+ * app gốc; đừng trích nó làm bằng chứng parity.
+ *
  * Chỉ dùng khi thay đổi là CÓ CHỦ Ý và đã có bằng chứng (ghi vào docs/forensics).
  * Lần dùng đầu tiên: khôi phục `window.VLS_BG_BASE64` — map của bản gốc là STALE so với
  * `main.prod.js` đã ship (xem docs/forensics/REF-STALENESS.md), nên baseline cũ thiếu khối nền.

@@ -31,7 +31,7 @@ import bgBase64Map from './bg_base64_map';
 
 /**
  * Chọn ảnh nền giấy gần nhất với kích thước render — port 1:1 từ bundle gốc
- * (`main.prod.js` @2539749): khoảng cách Euclid theo cả 2 chiều, xa quá 600px thì rơi về a3s.
+ * (`main.prod.js` @2353443, emit @2354586): khoảng cách Euclid theo cả 2 chiều, xa quá 600px thì rơi về a3s.
  */
 const PAPER_BG_SHAPES = [
     { key: 'a3s', w: 1760, h: 1106 },
@@ -367,6 +367,7 @@ class VlsTplTemplate {
             case tplConst.CELL_PLACEHOLDER_NGACH_SO_TU_DONG:
             case tplConst.CELL_PLACEHOLDER_NGACH_SO_RIENG:
             case tplConst.CELL_PLACEHOLDER_NGACH_SO_MAC_DINH:
+            case tplConst.CELL_PLACEHOLDER_NGACH_SO_CO_DINH:
                 // loại 1: qn và nom là mảng của mảng
                 for (let i = 0; i < n; i++) {
                     const qnEltList = qnArr[i] || [];
@@ -2191,7 +2192,8 @@ class VlsTplTemplate {
                 plh === tplConst.CELL_PLACEHOLDER_DANH_SACH_DUONG_SO_DUONG ||
                 plh === tplConst.CELL_PLACEHOLDER_NGACH_SO_TU_DONG ||
                 plh === tplConst.CELL_PLACEHOLDER_NGACH_SO_RIENG ||
-                plh === tplConst.CELL_PLACEHOLDER_NGACH_SO_MAC_DINH
+                plh === tplConst.CELL_PLACEHOLDER_NGACH_SO_MAC_DINH ||
+                plh === tplConst.CELL_PLACEHOLDER_NGACH_SO_CO_DINH
             );
             if (should) {
                 return false;

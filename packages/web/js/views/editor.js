@@ -107,7 +107,8 @@ export async function mountEditor({ main, params, setTitle, setActions, setBack 
             pv.innerHTML = `<iframe class="preview-frame" id="ed-iframe" title="Bản sớ" sandbox="allow-same-origin allow-scripts"></iframe>`;
             const f = pv.querySelector('#ed-iframe');
             // bản gốc: editor.min.js gán CSS nền sau khi iframe nạp xong (HTML chỉ mang window.VLS_BG_BASE64)
-            f.addEventListener('load', () => applyPaperBackground(f), { once: true });
+            // KHÔNG dùng { once:true }: load của about:blank có thể ăn mất lần load thật → mất nền im lặng
+            f.addEventListener('load', () => applyPaperBackground(f));
             f.srcdoc = state.previewHtml;
             applyZoom();
         };

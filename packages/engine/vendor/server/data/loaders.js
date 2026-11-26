@@ -34,6 +34,8 @@ export const modelsLoaders = {
         name: 1,
         kind: 1,
         shortUID: 1,
+        // ngạch sớ cố định: bundle gốc đọc cùng doc longso (`read(e).select({… ngachCoDinh: 1})`)
+        ngachCoDinh: 1,
     }).lean().exec(),
     liemLuatConfig: shortUID => access.readByShortUID(shortUID),
     customer: familyId => access.readCustomerHasTienMaKinh(familyId),

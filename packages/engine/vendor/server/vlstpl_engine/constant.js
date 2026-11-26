@@ -402,6 +402,10 @@ export const CELL_PLACEHOLDER_NGACH_SO_MAC_DINH = '<ngạch sớ mặc định>'
 
 export const CELL_PLACEHOLDER_NGACH_SO_RIENG = '<ngạch sớ riêng>';
 
+// port thiếu từ bundle gốc (main.prod.js @2309497 `CELL_PLACEHOLDER_NGACH_SO_CO_DINH="<ngạch sớ cố định>"`);
+// dữ liệu đã có sẵn: `longsos.ngachCoDinh = {qn, nom, isShow}` (683/744 mẫu, gồm cả Phúc Thọ 15/262/504)
+export const CELL_PLACEHOLDER_NGACH_SO_CO_DINH = '<ngạch sớ cố định>';
+
 export const CELL_PLACEHOLDER_PHAT_TRUS = '<phật trú>';
 
 export const CELL_PLACEHOLDER_PHAT_TRUJ = '<phật trụ>';
