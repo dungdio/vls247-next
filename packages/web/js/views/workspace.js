@@ -1,12 +1,12 @@
 /**
- * Bàn làm việc D0 — một ngữ cảnh cho cả hành trình: tìm hộ → chọn mẫu → xem sớ → PDF.
+ * Bàn làm việc — một ngữ cảnh cho cả hành trình: tìm hộ → chọn mẫu → xem sớ → PDF.
  *
- * Nguyên tắc D0:
- *  - Chỉ dùng API thật đang có (`/v1/households*`, `/v1/templates`, `/v1/render/*`).
- *  - Không rời trang khi đổi hộ/mẫu: chỉ hash đổi `#/w/<id>`, view tự mount lại, mẫu đang
- *    chọn lưu ở sessionStorage nên không mất ngữ cảnh.
- *  - Không giả lập: hành động nào chưa an toàn (tạo yêu cầu in thật) thì hiện trạng thái
- *    "chưa sẵn sàng" + lý do, không cho bấm ra vẻ thành công.
+ * Nguyên tắc:
+ *  - Chỉ API thật (`/v1/households*`, `/v1/templates`, `/v1/render/*`).
+ *  - Đổi hộ KHÔNG remount view: URL cập nhật bằng replaceState, dữ liệu nạp lại tại chỗ;
+ *    từ khoá tìm kiếm, vị trí cuộn và lựa chọn được giữ.
+ *  - Mọi request đều có AbortController + số thứ tự: response cũ không được ghi đè hộ/mẫu mới.
+ *  - Không giả lập: hành động chưa an toàn (gửi in thật) hiện trạng thái "chưa sẵn sàng".
  */
 
 import { households as HH, templates as TPL, render as RENDER } from '../api.js';
@@ -25,6 +25,7 @@ const K_TEMPLATE = 'vls.ws.template';
 const K_LANG = 'vls.ws.lang';
 const K_PAPER = 'vls.ws.paper';
 const K_MIDW = 'vls.ws.midw';
+const LIST_LIMIT = 200;
 
 const store = {
     get: (k, d = '') => {
@@ -57,8 +58,7 @@ const fmtDate = (iso) => {
     return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('vi-VN');
 };
 
-export async function mountWorkspace({ params, main, setTitle, setActions, prev }) {
-    const sameView = prev && /^#\/w(\/|$)/.test(prev);
+export async function mountWorkspace({ params, main, setTitle, setActions }) {
     const state = {
         hhId: params[0] || '',
         templateId: store.get(K_TEMPLATE, ''),
@@ -71,11 +71,11 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         persons: [],
         addresses: [],
         ceremony: null,
-        previewHtml: '',
-        renderMs: 0,
         midW: Number(store.get(K_MIDW, '340')) || 340,
-        previewAbort: null,
         listAbort: null,
+        detailAbort: null,
+        previewAbort: null,
+        seq: 0, // tăng mỗi lần đổi hộ/mẫu → chặn response cũ
     };
 
     setTitle('Bàn làm việc');
@@ -92,13 +92,13 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
           </label>
           <div class="ws-count small muted" id="ws-count">Đang tải…</div>
         </div>
-        <div class="ws-rows" id="ws-rows">${skeleton(6)}</div>
+        <div class="ws-rows" id="ws-rows" role="listbox" aria-label="Hộ gia đình">${skeleton(6)}</div>
       </section>
-      <div class="ws-grip" id="ws-grip" role="separator" aria-orientation="vertical" tabindex="0"
-           aria-label="Kéo để đổi bề rộng vùng nội dung"></div>
       <section class="ws-mid" aria-label="Hộ đang chọn">
         <div id="ws-mid-body">${skeleton(4)}</div>
       </section>
+      <div class="ws-grip" id="ws-grip" role="separator" aria-orientation="vertical" tabindex="0"
+           aria-label="Kéo để đổi bề rộng phần chi tiết hộ"></div>
       <section class="ws-stage" aria-label="Bản sớ">
         <header class="ws-stage-head">
           <div class="ws-stage-info" id="ws-stage-info">
@@ -106,10 +106,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
             <span class="small muted">Chọn một hộ ở danh sách bên trái để bắt đầu.</span>
           </div>
           <div class="ws-stage-actions">
-            <button class="btn btn-sm" id="ws-reload" title="Render lại bản sớ">Render lại</button>
+            <button class="btn btn-sm btn-ghost" id="ws-reload" title="Render lại bản sớ" hidden>Render lại</button>
             <button class="btn btn-sm btn-primary" id="ws-pdf" disabled>Xuất PDF</button>
-            <button class="btn btn-sm" id="ws-print" disabled
-                    title="Chưa sẵn sàng ở D0: cần cấu hình giấy và máy in đã xác minh">Tạo yêu cầu in</button>
           </div>
         </header>
         <div class="ws-stage-status" id="ws-status" role="status" aria-live="polite"></div>
@@ -133,9 +131,11 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
     const btnReload = $('#ws-reload');
     const qInput = $('#ws-q');
 
-    const setStatus = (html, kind = '') => {
+    /** Trạng thái ngắn; chi tiết kỹ thuật nằm ở title để không lấn át nội dung chính. */
+    const setStatus = (text, kind = '', detail = '') => {
         statusEl.className = `ws-stage-status ${kind}`;
-        statusEl.innerHTML = html;
+        statusEl.textContent = text;
+        statusEl.title = detail;
     };
 
     const activeTemplate = () => state.templates.find((t) => String(t.id) === String(state.templateId)) || null;
@@ -145,7 +145,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
 
     const paintRows = () => {
         $('#ws-count').textContent = state.total
-            ? `${state.households.length}/${state.total} hộ`
+            ? state.total > state.households.length
+                ? `${state.households.length}/${state.total} hộ · lọc để thu hẹp`
+                : `${state.total} hộ`
             : 'Không có hộ';
         if (!state.households.length) {
             rows.innerHTML = `<p class="ws-empty small muted">Không tìm thấy hộ phù hợp.</p>`;
@@ -154,13 +156,11 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         rows.innerHTML = state.households
             .map((h) => {
                 const on = h.id === state.hhId;
-                const meta = [h.address || '', h.personCount ? `${h.personCount} tín chủ` : 'chưa có tín chủ']
-                    .filter(Boolean)
-                    .join(' · ');
+                const meta = h.personCount ? `${h.personCount} tín chủ` : 'chưa có tín chủ';
                 return `<button class="ws-row${on ? ' is-on' : ''}" data-id="${h.id}"
-                    aria-pressed="${on}">
+                    role="option" aria-selected="${on}" tabindex="${on ? 0 : -1}">
                     <span class="ws-row-name">${esc(h.name || '(chưa đặt tên hộ)')}</span>
-                    <span class="ws-row-meta">${esc(meta)}</span>
+                    <span class="ws-row-meta">${esc(meta)}${h.address ? ` · ${esc(h.address)}` : ''}</span>
                 </button>`;
             })
             .join('');
@@ -169,8 +169,10 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
     const loadList = async (q = '') => {
         if (state.listAbort) state.listAbort.abort();
         state.listAbort = new AbortController();
+        const signal = state.listAbort.signal;
         try {
-            const out = await HH.list({ limit: 200, q });
+            const out = await HH.list({ limit: LIST_LIMIT, q }, { signal });
+            if (signal.aborted) return;
             state.households = out.items || [];
             state.total = out.total || state.households.length;
             paintRows();
@@ -192,7 +194,6 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         const addr = state.addresses[0]?.rows?.[0];
         const addrText = addr ? [addr.diaChi, addr.dvhc].filter(Boolean).join(', ') : h.address || '—';
         const cere = state.ceremony;
-        const tpl = activeTemplate();
 
         midBody.innerHTML = `
           <div class="ws-hh">
@@ -200,19 +201,17 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
             <dl class="ws-kv">
               <dt>Địa chỉ</dt><dd>${esc(addrText)}</dd>
               <dt>Ngày cúng</dt><dd>${esc(fmtDate(cere?.ngayCung))}${cere?.gioCung ? ' · ' + esc(cere.gioCung) : ''}</dd>
-              <dt>Tín chủ</dt><dd>${state.persons.length} người</dd>
             </dl>
           </div>
 
           <div class="ws-persons">
-            <div class="ws-subhead">Tín chủ</div>
+            <div class="ws-subhead">Tín chủ · ${state.persons.length}</div>
             ${
                 state.persons.length
-                    ? `<table class="ws-table"><thead><tr><th>#</th><th>Họ tên</th><th>Năm sinh</th></tr></thead><tbody>
+                    ? `<table class="ws-table"><thead><tr><th>Họ tên</th><th class="num">Năm sinh</th></tr></thead><tbody>
                         ${state.persons
                             .map(
-                                (p, i) => `<tr>
-                                    <td class="num">${i + 1}</td>
+                                (p) => `<tr>
                                     <td>${p.isHead ? '<span class="ws-head" title="Chủ hộ">●</span> ' : ''}${esc(nameOf(p))}</td>
                                     <td class="num">${esc(fmtDob(p.dob))}</td>
                                 </tr>`,
@@ -233,13 +232,13 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
                         (t) =>
                             `<option value="${t.id}"${String(t.id) === String(state.templateId) ? ' selected' : ''}>${esc(
                                 t.name,
-                            )} · ${esc(LANG_LABEL[t.lang] || t.lang)}</option>`,
+                            )}</option>`,
                     )
                     .join('')}
               </select>
             </label>
             <label class="field">
-              <span>Ngôn ngữ bản sớ</span>
+              <span>Ngôn ngữ</span>
               <select id="ws-lang">
                 ${['qn', 'nom', 'songngu']
                     .map((l) => `<option value="${l}"${l === activeLang() ? ' selected' : ''}>${esc(LANG_LABEL[l])}</option>`)
@@ -247,14 +246,13 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
               </select>
             </label>
             <label class="field">
-              <span>Khổ giấy (áp cho PDF)</span>
+              <span>Khổ giấy khi xuất PDF</span>
               <select id="ws-paper">
                 ${PAPER.map(
                     (p) => `<option value="${p}"${p === state.paper ? ' selected' : ''}>${esc(PAPER_LABEL[p] || p)}</option>`,
                 ).join('')}
               </select>
             </label>
-            <p class="small muted">${tpl ? `${tpl.placeholdersCount || 0} chỗ điền · ${esc(tpl.kind)}` : ''}</p>
           </div>`;
 
         midBody.querySelector('#ws-tpl').addEventListener('change', (e) => {
@@ -264,13 +262,15 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
             if (t) {
                 state.langOverride = t.lang;
                 store.set(K_LANG, state.langOverride);
+                paintMid();
             }
-            paintMid();
+            paintStageInfo();
             renderPreview({ force: true });
         });
         midBody.querySelector('#ws-lang').addEventListener('change', (e) => {
             state.langOverride = e.target.value;
             store.set(K_LANG, state.langOverride);
+            paintStageInfo();
             renderPreview({ force: true });
         });
         midBody.querySelector('#ws-paper').addEventListener('change', (e) => {
@@ -288,29 +288,41 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         }
         const t = activeTemplate();
         stageInfo.innerHTML = `
-          <strong>${esc(t ? t.name : 'Chọn mẫu sớ')} <span class="muted">· ${esc(LANG_LABEL[activeLang()] || '')}</span></strong>
-          <span class="small muted">${esc(state.hh.name || '')} · ${esc(PAPER_LABEL[state.paper] || state.paper)}</span>`;
+          <strong>${esc(t ? t.name : 'Chọn mẫu sớ')}<span class="muted"> · ${esc(LANG_LABEL[activeLang()] || '')}</span></strong>
+          <span class="small muted">${esc(PAPER_LABEL[state.paper] || state.paper)}</span>`;
     };
 
     const loadHousehold = async (id) => {
         if (!id) return;
+        const seq = ++state.seq;
+        if (state.detailAbort) state.detailAbort.abort();
+        state.detailAbort = new AbortController();
+        const signal = state.detailAbort.signal;
+
+        state.hhId = id;
+        paintRows();
+        // URL chia sẻ được nhưng KHÔNG kích hoạt router (replaceState không bắn hashchange).
+        history.replaceState(null, '', `#/w/${id}`);
+
         setStatus('Đang tải hộ…', 'busy');
         try {
             const [hh, persons, addresses, ceremony] = await Promise.all([
-                HH.get(id),
-                HH.persons(id),
-                HH.addresses(id),
-                HH.ceremony(id),
+                HH.get(id, { signal }),
+                HH.persons(id, { signal }),
+                HH.addresses(id, { signal }),
+                HH.ceremony(id, { signal }),
             ]);
+            if (seq !== state.seq) return; // đã chọn hộ khác
             state.hh = hh;
             state.persons = persons.items || [];
             state.addresses = addresses.items || [];
             state.ceremony = ceremony || null;
             paintMid();
             paintStageInfo();
-            await renderPreview({ force: true });
+            await renderPreview({ force: true, seq });
         } catch (err) {
-            setStatus(`Không tải được hộ: ${esc(err?.message || 'lỗi không xác định')}`, 'err');
+            if (err?.name === 'AbortError' || seq !== state.seq) return;
+            setStatus(`Không tải được hộ: ${err?.message || 'lỗi không xác định'}`, 'err');
             midBody.innerHTML = errorBox(err, retryBtn);
             midBody.querySelector('[data-retry]')?.addEventListener('click', () => loadHousehold(id));
         }
@@ -356,55 +368,55 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         frame.style.transformOrigin = 'top left';
     };
 
-    const renderPreview = async ({ force = false } = {}) => {
-        if (!state.hh || !state.templateId) return;
+    const renderPreview = async ({ force = false, seq = state.seq } = {}) => {
+        const tpl = activeTemplate();
+        if (!state.hh || !tpl) return;
         if (state.previewAbort) state.previewAbort.abort();
-        if (!force && state.previewHtml) return;
         state.previewAbort = new AbortController();
+        const signal = state.previewAbort.signal;
+
         const started = performance.now();
         setStatus('Đang render bản sớ…', 'busy');
         btnPdf.disabled = true;
-        const tpl = activeTemplate();
-        if (!tpl) {
-            setStatus('Chưa chọn mẫu sớ.', 'err');
-            return;
-        }
+        btnReload.hidden = true;
+
         try {
             const out = await RENDER.preview(
-                {
-                    templateId: Number(tpl.id),
-                    householdId: state.hhId,
-                    lang: activeLang(),
-                },
-                { signal: state.previewAbort.signal },
+                { templateId: Number(tpl.id), householdId: state.hhId, lang: activeLang() },
+                { signal },
             );
-            state.renderMs = Math.round(performance.now() - started);
-            state.previewHtml = out.html || '';
-            if (!state.previewHtml) {
+            if (signal.aborted || seq !== state.seq) return;
+            const html = out.html || '';
+            if (!html) {
                 setStatus('Engine trả về nội dung rỗng.', 'err');
                 return;
             }
+            const ms = Math.round(performance.now() - started);
+
             previewBox.innerHTML = `<div class="ws-canvas"><iframe class="ws-frame" id="ws-iframe" title="Bản sớ"
                 sandbox="allow-same-origin allow-scripts"></iframe></div>`;
             const f = previewBox.querySelector('#ws-iframe');
             f.addEventListener('load', () => {
+                if (seq !== state.seq) return;
                 applyPaperBackground(f);
                 fitPreview(f);
+                // Chỉ báo "sẵn sàng" khi iframe đã thực sự vẽ xong.
+                btnPdf.disabled = false;
+                btnReload.hidden = false;
+                setStatus(
+                    `Sớ đã sẵn sàng · ${Math.round((out.htmlLength || 0) / 1024)} KB`,
+                    'ok',
+                    `Render ${ms} ms · ${out.lsname || ''} · ${LANG_LABEL[out.lslang] || out.lslang || ''}`,
+                );
             });
-            f.srcdoc = state.previewHtml;
-            btnPdf.disabled = false;
-            setStatus(
-                `Đã render ${esc(out.lsname || '')} · ${esc(LANG_LABEL[out.lslang] || out.lslang || '')} · ` +
-                    `<strong>${state.renderMs} ms</strong> · ${Math.round((out.htmlLength || 0) / 1024)} KB`,
-                'ok',
-            );
+            f.srcdoc = html;
         } catch (err) {
-            if (err?.name === 'AbortError') return;
-            state.previewHtml = '';
-            const msg = err?.code === 'HOUSEHOLD_EMPTY'
-                ? 'Hộ chưa có tín chủ nên engine không sinh được sớ. Thêm tín chủ ở màn Hộ trước.'
-                : err?.message || 'Lỗi không xác định';
-            setStatus(`Không render được: ${esc(msg)}`, 'err');
+            if (err?.name === 'AbortError' || seq !== state.seq) return;
+            const msg =
+                err?.code === 'HOUSEHOLD_EMPTY'
+                    ? 'Hộ chưa có tín chủ nên engine không sinh được sớ. Thêm tín chủ ở màn Hộ trước.'
+                    : err?.message || 'Lỗi không xác định';
+            setStatus(`Không render được: ${msg}`, 'err');
             previewBox.innerHTML = errorBox({ message: msg }, retryBtn);
             previewBox.querySelector('[data-retry]')?.addEventListener('click', () => renderPreview({ force: true }));
         }
@@ -417,7 +429,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         if (!state.hh || !tpl) return;
         await busy(btnPdf, async () => {
             btnPdf.textContent = 'Đang tạo PDF…';
-            setStatus('Đang tạo PDF bằng pipeline in của hệ thống…', 'busy');
+            setStatus('Đang tạo PDF…', 'busy');
             try {
                 const blob = await RENDER.pdf({
                     templateId: Number(tpl.id),
@@ -426,15 +438,15 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
                     paper: state.paper,
                 });
                 const safe = (s) => String(s || '').replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 60);
-                downloadBlob(blob, `${safe(state.hh.name || 'ho')}-${safe(tpl.name)}-${safe(LANG_LABEL[activeLang()])}.pdf`);
-                setStatus(`Đã tạo PDF · ${Math.round(blob.size / 1024)} KB · khổ ${esc(state.paper)}`, 'ok');
+                downloadBlob(blob, `${safe(state.hh.name || 'ho')}-${safe(tpl.name)}.pdf`);
+                setStatus('Đã xuất PDF', 'ok', `${Math.round(blob.size / 1024)} KB · khổ ${state.paper}`);
                 toast('Đã xuất PDF');
             } catch (err) {
                 const msg =
                     err?.code === 'PDF_UNAVAILABLE'
                         ? 'Máy chủ chưa có bộ render PDF (Playwright/Chrome).'
                         : err?.message || 'Lỗi không xác định';
-                setStatus(`Không tạo được PDF: ${esc(msg)}`, 'err');
+                setStatus(`Không tạo được PDF: ${msg}`, 'err');
                 toast('Không tạo được PDF', 'err');
             } finally {
                 btnPdf.textContent = 'Xuất PDF';
@@ -446,47 +458,55 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
 
     const selectHousehold = (id) => {
         if (!id || id === state.hhId) return;
-        state.hhId = id;
-        paintRows();
-        const url = `#/w/${id}`;
-        if (location.hash === url) loadHousehold(id);
-        else location.hash = url; // router mount lại view, giữ nguyên mẫu đã chọn
+        loadHousehold(id);
     };
 
     rows.addEventListener('click', (e) => {
         const b = e.target.closest('.ws-row');
         if (b) selectHousehold(b.dataset.id);
     });
-    qInput.addEventListener(
-        'input',
-        debounce(() => loadList(qInput.value.trim()), 300),
-    );
+    // Bàn phím: ↑/↓ di chuyển lựa chọn trong danh sách.
+    rows.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const btns = [...rows.querySelectorAll('.ws-row')];
+        const i = btns.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        const next = btns[i + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (next) {
+            next.focus();
+            selectHousehold(next.dataset.id);
+        }
+    });
+
+    qInput.addEventListener('input', debounce(() => loadList(qInput.value.trim()), 300));
     btnReload.addEventListener('click', () => renderPreview({ force: true }));
     btnPdf.addEventListener('click', exportPdf);
 
-    // Đổi kích thước cửa sổ: preview co giãn theo vùng hiển thị.
-    window.addEventListener('resize', () => {
-        const f = $('#ws-iframe');
-        if (f && document.body.contains(f)) fitPreview(f);
-    });
+    /* ---------- bề rộng phần chi tiết hộ ---------- */
 
-    // Grip: đổi bề rộng vùng nội dung (giữa), lưu lại cho lần sau.
     const grip = $('#ws-grip');
-    const setMid = (px) => {
-        state.midW = Math.min(520, Math.max(260, px));
+    const midMax = () => Math.min(520, Math.round(Math.max(260, window.innerWidth * 0.4)));
+    const setMid = (px, { fit = true } = {}) => {
+        state.midW = Math.min(midMax(), Math.max(260, px));
         root.style.setProperty('--ws-mid', `${state.midW}px`);
         store.set(K_MIDW, String(state.midW));
-        const f = $('#ws-iframe');
-        if (f) requestAnimationFrame(() => fitPreview(f));
+        if (fit) {
+            const f = $('#ws-iframe');
+            if (f) requestAnimationFrame(() => fitPreview(f));
+        }
     };
-    setMid(state.midW);
+    setMid(state.midW, { fit: false });
+
     grip.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         grip.setPointerCapture(e.pointerId);
+        grip.classList.add('is-drag');
         const startX = e.clientX;
         const startW = state.midW;
         const move = (ev) => setMid(startW + (ev.clientX - startX));
         const up = () => {
+            grip.classList.remove('is-drag');
             grip.removeEventListener('pointermove', move);
             grip.removeEventListener('pointerup', up);
             grip.removeEventListener('pointercancel', up);
@@ -496,10 +516,30 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         grip.addEventListener('pointercancel', up);
     });
     grip.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        setMid(state.midW + (e.key === 'ArrowRight' ? 24 : -24));
+        const step = e.shiftKey ? 64 : 16;
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setMid(state.midW - step);
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            setMid(state.midW + step);
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            setMid(260);
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            setMid(midMax());
+        }
     });
+
+    /* ---------- lifecycle ---------- */
+
+    const onResize = () => {
+        const f = $('#ws-iframe');
+        if (f && root.isConnected) fitPreview(f);
+        setMid(state.midW, { fit: false });
+    };
+    window.addEventListener('resize', onResize);
 
     /* ---------- nạp lần đầu ---------- */
 
@@ -510,7 +550,6 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
         state.templates = [];
         toast('Không tải được danh sách mẫu sớ', 'err');
     }
-    // Mẫu mặc định: 504 (Phúc Thọ, quốc ngữ) nếu có, không thì mẫu đầu tiên.
     if (!state.templates.some((t) => String(t.id) === String(state.templateId))) {
         const prefer = state.templates.find((t) => t.id === '504') || state.templates[0];
         state.templateId = prefer ? String(prefer.id) : '';
@@ -523,14 +562,15 @@ export async function mountWorkspace({ params, main, setTitle, setActions, prev 
 
     await loadList('');
     if (state.hhId) {
-        paintRows();
         await loadHousehold(state.hhId);
-    } else if (!sameView) {
-        setStatus('Chọn một hộ để xem sớ.', '');
+    } else {
+        setStatus('Chọn một hộ để xem sớ.');
     }
 
     return () => {
-        if (state.previewAbort) state.previewAbort.abort();
+        window.removeEventListener('resize', onResize);
         if (state.listAbort) state.listAbort.abort();
+        if (state.detailAbort) state.detailAbort.abort();
+        if (state.previewAbort) state.previewAbort.abort();
     };
 }

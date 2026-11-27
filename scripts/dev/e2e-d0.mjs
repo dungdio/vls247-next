@@ -111,8 +111,10 @@ async function main() {
         }
     }, { timeout: 60000 });
     const statusTxt = await page.locator('#ws-status').innerText();
-    const m = /(\d+)\s*ms/.exec(statusTxt);
+    const statusTitle = await page.locator('#ws-status').getAttribute('title');
+    const m = /(\d+)\s*ms/.exec(statusTitle || '');
     metrics.timings.previewMs = m ? Number(m[1]) : null;
+    metrics.statusLine = statusTxt;
     await page.screenshot({ path: path.join(OUT, '02-household-selected.png') });
 
     // 2) đổi mẫu (chọn mẫu khác mẫu mặc định nếu có) — thao tác có chủ đích
@@ -120,7 +122,7 @@ async function main() {
     const opts = await sel.locator('option').evaluateAll((els) => els.map((e) => e.value));
     if (opts.length > 1) {
         await sel.selectOption(opts.find((v) => v !== '504') || opts[1]);
-        await page.waitForFunction(() => document.querySelector('#ws-status')?.textContent.includes('Đã render'), {
+        await page.waitForFunction(() => document.querySelector('#ws-status')?.textContent.includes('sẵn sàng'), {
             timeout: 60000,
         });
     }
@@ -138,14 +140,21 @@ async function main() {
     metrics.pdf = { file: pdfPath, bytes: fs.statSync(pdfPath).size, name: download.suggestedFilename() };
     await page.screenshot({ path: path.join(OUT, '04-after-pdf.png') });
 
-    // 4) đổi hộ khác → preview cập nhật, không rời workspace
+    // 4) đổi hộ khác → vẫn trong cùng workspace (không remount), dữ liệu và preview đổi
     const other = page.locator(`.ws-row:not([data-id="${demo.id}"])`).first();
     if (await other.count()) {
-        const before = await page.locator('#ws-stage-info').innerText();
+        const before = await page.locator('#ws-mid-body').innerText();
+        const rowsBefore = await page.locator('.ws-row').count();
         await other.click();
-        await page.waitForTimeout(400);
-        const after = await page.locator('#ws-stage-info').innerText();
-        metrics.contextKept = before !== after && (await page.locator('.ws').count()) === 1;
+        await page.waitForFunction(
+            (prev) => document.querySelector('#ws-mid-body')?.innerText !== prev,
+            before,
+            { timeout: 30000 },
+        );
+        const after = await page.locator('#ws-mid-body').innerText();
+        metrics.contextKept =
+            before !== after && (await page.locator('.ws').count()) === 1 && (await page.locator('.ws-row').count()) === rowsBefore;
+        metrics.urlAfterSwitch = page.url().replace(BASE, '');
         await page.screenshot({ path: path.join(OUT, '05-household-switched.png') });
     }
 

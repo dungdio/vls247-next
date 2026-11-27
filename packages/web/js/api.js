@@ -170,17 +170,18 @@ export const auth = {
 };
 
 export const households = {
-    list: ({ limit = 50, offset = 0, q = '' } = {}) =>
-        api(`/v1/households?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
-    get: (id) => api(`/v1/households/${id}`),
+    list: ({ limit = 50, offset = 0, q = '' } = {}, opts = {}) =>
+        api(`/v1/households?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ''}`, opts),
+    get: (id, opts = {}) => api(`/v1/households/${id}`, opts),
     create: (body) => api('/v1/households', { method: 'POST', body }),
     update: (id, body) => api(`/v1/households/${id}`, { method: 'PATCH', body }),
     remove: (id) => api(`/v1/households/${id}`, { method: 'DELETE' }),
-    persons: (id, { astro = false } = {}) => api(`/v1/households/${id}/persons${astro ? '?astro=1' : ''}`),
+    persons: (id, { astro = false, signal } = {}) =>
+        api(`/v1/households/${id}/persons${astro ? '?astro=1' : ''}`, { signal }),
     addPerson: (id, body) => api(`/v1/households/${id}/persons`, { method: 'POST', body }),
-    addresses: (id) => api(`/v1/households/${id}/addresses`),
+    addresses: (id, { signal } = {}) => api(`/v1/households/${id}/addresses`, { signal }),
     addAddress: (id, body) => api(`/v1/households/${id}/addresses`, { method: 'POST', body }),
-    ceremony: (id) => api(`/v1/households/${id}/ceremony`),
+    ceremony: (id, { signal } = {}) => api(`/v1/households/${id}/ceremony`, { signal }),
     saveCeremony: (id, body) => api(`/v1/households/${id}/ceremony`, { method: 'PUT', body }),
     common: (id) => api(`/v1/households/${id}/common`),
     saveCommon: (id, body) => api(`/v1/households/${id}/common`, { method: 'PUT', body }),

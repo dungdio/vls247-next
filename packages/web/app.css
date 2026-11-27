@@ -431,7 +431,7 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
     --ws-grip: 8px;
     flex: 1 1 auto; min-width: 0; min-height: 0;
     display: grid;
-    grid-template-columns: var(--ws-list) var(--ws-grip) var(--ws-mid) minmax(0, 1fr);
+    grid-template-columns: var(--ws-list) var(--ws-mid) var(--ws-grip) minmax(0, 1fr);
     background: var(--paper);
 }
 .main.main-ws, .main:has(.ws) { padding-left: 0; }
@@ -469,6 +469,8 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 }
 .ws-grip:focus-visible { outline: 2px solid var(--info); outline-offset: -2px; }
 .ws-grip:hover { background: var(--line-strong); }
+.ws-grip.is-drag { background: var(--seal); }
+.ws-grip:focus-visible { background: var(--line-strong); }
 
 .ws-mid-body, #ws-mid-body { padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-4); }
 .ws-hh-name { font-family: var(--font-head); font-size: var(--fs-l); line-height: 1.25; margin-bottom: var(--sp-2); }

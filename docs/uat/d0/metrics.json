@@ -5,26 +5,27 @@
   "navs": [
     "/#/w",
     "click:ws-row",
-    "/#/w/6b07b58ade67e9a8e4c64af8",
+    "/#/w/6b071d4ce7a2f75b30d81f84",
     "click:ws-pdf",
     "click:A",
     "click:ws-row",
-    "/#/w/6b071d4ce7a2f75b30d81f84"
+    "/#/w/6b07b58ade67e9a8e4c64af8"
   ],
   "timings": {
-    "shellMs": 542,
-    "previewMs": 663,
-    "pdfMs": 2724
+    "shellMs": 335,
+    "previewMs": 422,
+    "pdfMs": 1910
   },
+  "statusLine": "Sớ đã sẵn sàng · 316 KB",
   "pdf": {
     "file": "docs\\uat\\d0\\phuc-tho-d0.pdf",
-    "bytes": 2395455,
-    "name": "Hộ-Phúc-Thọ-202611260428-Phúc-Thọ-Song-ngữ.pdf"
+    "bytes": 2203867,
+    "name": "hrfưf-Phúc-Thọ.pdf"
   },
   "contextKept": true,
+  "urlAfterSwitch": "/#/w/6b07b58ade67e9a8e4c64af8",
   "household": {
-    "id": "6b07b58ade67e9a8e4c64af8",
-    "name": "Hộ Phúc Thọ 202611260428"
-  },
-  "statusLine": "Đã render Phúc Thọ · Quốc ngữ · 663 ms · 327 KB"
+    "id": "6b071d4ce7a2f75b30d81f84",
+    "name": "hrfưf"
+  }
 }
