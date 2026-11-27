@@ -27,6 +27,7 @@ export const armUnloadGuard = (on) => {
 };
 
 const ICONS = {
+    bench: '<path d="M3 20h18"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/>',
     households: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/>',
     templates: '<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 17h5"/>',
     jobs: '<path d="M7 8V3h10v5"/><path d="M5 8h14v8H5z"/><path d="M7 16h10v5H7z"/>',
@@ -34,6 +35,7 @@ const ICONS = {
 };
 
 export const NAV_ITEMS = [
+    ['bench', '#/w', 'Bàn làm việc'],
     ['households', '#/households', 'Hộ'],
     ['templates', '#/templates', 'Lòng sớ'],
     ['jobs', '#/jobs', 'Việc in'],

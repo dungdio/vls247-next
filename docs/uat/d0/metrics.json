@@ -1,0 +1,30 @@
+{
+  "clicks": 4,
+  "routeChanges": 3,
+  "modals": 0,
+  "navs": [
+    "/#/w",
+    "click:ws-row",
+    "/#/w/6b07b58ade67e9a8e4c64af8",
+    "click:ws-pdf",
+    "click:A",
+    "click:ws-row",
+    "/#/w/6b071d4ce7a2f75b30d81f84"
+  ],
+  "timings": {
+    "shellMs": 542,
+    "previewMs": 663,
+    "pdfMs": 2724
+  },
+  "pdf": {
+    "file": "docs\\uat\\d0\\phuc-tho-d0.pdf",
+    "bytes": 2395455,
+    "name": "Hộ-Phúc-Thọ-202611260428-Phúc-Thọ-Song-ngữ.pdf"
+  },
+  "contextKept": true,
+  "household": {
+    "id": "6b07b58ade67e9a8e4c64af8",
+    "name": "Hộ Phúc Thọ 202611260428"
+  },
+  "statusLine": "Đã render Phúc Thọ · Quốc ngữ · 663 ms · 327 KB"
+}

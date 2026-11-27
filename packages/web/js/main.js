@@ -7,6 +7,7 @@ import { session, auth, ApiError } from './api.js';
 import { renderNav, setLeaveGuard, armUnloadGuard, checkLeave } from './nav.js';
 import { esc, toast, dialog } from './ui.js';
 import { mountAuth } from './views/auth.js';
+import { mountWorkspace } from './views/workspace.js';
 import { mountHouseholds, mountHousehold } from './views/households.js';
 import { mountTemplates } from './views/templates.js';
 import { mountJobs } from './views/jobs.js';
@@ -16,6 +17,8 @@ import { mountEditor } from './views/editor.js';
 const $ = (s) => document.querySelector(s);
 
 const ROUTES = [
+    // D0: bàn làm việc là cửa vào chính — một ngữ cảnh cho tìm hộ → xem sớ → PDF.
+    { re: /^#\/w(?:\/([0-9a-f]{24}))?$/, nav: 'bench', title: 'Bàn làm việc', mount: mountWorkspace, ws: true, depth: 1 },
     { re: /^#\/households$/, nav: 'households', title: 'Hộ gia đình', mount: mountHouseholds },
     { re: /^#\/households\/([0-9a-f]{24})$/, nav: 'households', title: 'Hộ', mount: mountHousehold, depth: 2 },
     { re: /^#\/templates$/, nav: 'templates', title: 'Lòng sớ', mount: mountTemplates },
@@ -66,12 +69,12 @@ async function showLogin(message = '') {
 }
 
 async function route() {
-    const hash = location.hash || '#/households';
+    const hash = location.hash || '#/w';
     if (!session.token) return showLogin();
 
     const match = ROUTES.find((r) => r.re.test(hash));
     if (!match) {
-        location.replace('#/households');
+        location.replace('#/w');
         return;
     }
 
@@ -101,6 +104,11 @@ async function route() {
     showShell(true);
     const loginView = $('#view-login');
     if (loginView) loginView.hidden = true;
+    // Bàn làm việc cần toàn bộ chiều cao khung; các màn khác giữ layout trang.
+    const shellEl = $('#shell');
+    if (shellEl) shellEl.classList.toggle('is-ws', !!match.ws);
+    const mainEl = $('#main');
+    if (mainEl) mainEl.classList.toggle('main-ws', !!match.ws);
     const who = $('#who');
     if (who) who.textContent = (session.user && (session.user.email || session.user.role)) || '';
     renderNav(match.nav);
