@@ -34,11 +34,24 @@ const ordered = [
   ...files.filter(f => !ORDER.includes(f)).sort()
 ];
 
-const docs = ordered.map(f => ({
-  id: f,
-  title: f.replace(/\.md$/, ''),
-  body: fs.readFileSync(path.join(dir, f), 'utf8')
-}));
+// UI/UX parity sub-report (docs/forensics/UI-PARITY/*.md) is included so the viewer stays one-stop.
+const uiDir = path.join(dir, 'UI-PARITY');
+const uiOrder = ['README.md', 'ORIGINAL-UI-MAP.md', 'MATRIX.md', 'MISSING-FUNCTIONALITY.md', 'UNAPPROVED-CHANGES.md', 'BLIND-SPOTS.md', 'RESTORATION-ORDER.md', 'NEXT-UI-INVENTORY.md'];
+const uiFiles = fs.existsSync(uiDir) ? fs.readdirSync(uiDir).filter(f => f.endsWith('.md')) : [];
+const uiOrdered = [...uiOrder.filter(f => uiFiles.includes(f)), ...uiFiles.filter(f => !uiOrder.includes(f)).sort()];
+
+const docs = [
+  ...ordered.map(f => ({
+    id: f,
+    title: f.replace(/\.md$/, ''),
+    body: fs.readFileSync(path.join(dir, f), 'utf8')
+  })),
+  ...uiOrdered.map(f => ({
+    id: 'UI-PARITY/' + f,
+    title: 'UI-PARITY · ' + f.replace(/\.md$/, ''),
+    body: fs.readFileSync(path.join(uiDir, f), 'utf8')
+  }))
+];
 
 const html = `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8">

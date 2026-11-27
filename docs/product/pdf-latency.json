@@ -1,0 +1,45 @@
+{
+  "measuredAt": "2026-11-27T04:26:01.234Z",
+  "base": "http://127.0.0.1:3110",
+  "template": 504,
+  "paper": "A3s",
+  "household": {
+    "id": "6b07b58ade67e9a8e4c64af8",
+    "name": "Hộ Phúc Thọ 202611260428",
+    "n": 1
+  },
+  "runs": [
+    {
+      "ok": true,
+      "status": 200,
+      "bytes": 135609,
+      "ms": 660,
+      "paper": "A3s 470x300mm",
+      "pages": "1"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "bytes": 135609,
+      "ms": 635,
+      "paper": "A3s 470x300mm",
+      "pages": "1"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "bytes": 135609,
+      "ms": 996,
+      "paper": "A3s 470x300mm",
+      "pages": "1"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "bytes": 135609,
+      "ms": 589,
+      "paper": "A3s 470x300mm",
+      "pages": "1"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "measuredAt": "2026-11-27T03:45:15.122Z",
+  "household": "Hộ Phúc Thọ 202611260428",
+  "template": 504,
+  "paper": "A3s",
+  "pages": 1,
+  "sequential": {
+    "n": 8,
+    "totalMs": 5826,
+    "perPageMs": 728,
+    "runs": [
+      657,
+      919,
+      641,
+      970,
+      591,
+      976,
+      533,
+      538
+    ]
+  },
+  "parallel": {
+    "n": 8,
+    "totalMs": 3355,
+    "perPageMs": 419,
+    "runs": [
+      3195,
+      3200,
+      3232,
+      3314,
+      3326,
+      3336,
+      3343,
+      3353
+    ]
+  },
+  "throughputPagesPerMin": {
+    "sequential": 82,
+    "parallel": 143
+  },
+  "ok": true,
+  "bytes": 135609
+}
