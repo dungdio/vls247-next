@@ -29,6 +29,27 @@ Không phải bản sao giao diện của VLS247 gốc. App gốc là **tài li�
 
 ---
 
+## 2bis. Thang bằng chứng fidelity của lòng sớ (bắt buộc dùng thay cho "PASS")
+
+"Test xanh" không nói được tờ sớ có đúng hay không. Mọi tuyên bố về độ trung thực phải chỉ rõ mức:
+
+| Mức | Nghĩa | Ai được phép tuyên bố | Trạng thái hiện tại |
+|---|---|---|---|
+| **F1** | Engine cho output ổn định giữa các lần chạy | kỹ thuật | đạt, **nhưng tự tham chiếu** (baseline sinh từ chính candidate) `[V]` |
+| **F2** | Khớp **chữ** với reference độc lập lấy từ app gốc | kỹ thuật | đạt một phần: 1 mẫu (504), 1 hộ, 3 ngôn ngữ `[V]` |
+| **F3** | Khớp **bố cục** (vị trí/kích thước ô) với reference | kỹ thuật | `[?]` chưa có reference hình học |
+| **F4** | Khớp **PDF raster** (pixel) | kỹ thuật | `[?]` |
+| **F5** | Khớp **bản in vật lý** | kỹ thuật + máy in thật | `[?]` chưa có máy in |
+| **F6** | **Anh nghiệm thu rõ ràng** theo mẫu/nhóm tín chủ | chỉ anh | **chưa có** |
+
+Luật:
+- Không được viết "đã nghiệm thu", "fidelity 100%", "0 rủi ro" khi chưa có F6.
+- Không được coi F1 là bằng chứng nội dung: không sửa engine **không** đồng nghĩa sớ không sai — dữ liệu đầu vào, override, snapshot, cấu hình giấy và đường tạo job đều có thể làm sai bản sớ.
+- Mở rộng sang mẫu khác chỉ sau khi mẫu đang làm đạt F6.
+- Chi tiết: `H. DESIGN-REVIEW.md` §0.4.
+
+---
+
 ## 3. Sáu trục chất lượng (theo chỉ đạo) và cách đo
 
 | Trục | Nghĩa trong dự án này | Cách đo (đề xuất, chưa có số cho mọi mục) |

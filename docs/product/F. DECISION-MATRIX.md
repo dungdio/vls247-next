@@ -20,7 +20,7 @@ Mỗi nhóm chức năng nhận đúng **một** nhãn:
 **Luật gate (bắt buộc)**: một mục chỉ được nâng lên RESTORE/IMPROVE/ADD khi có **thiết kế baseline đủ 7 mục** (vấn đề → ví dụ → gốc/Next → giải pháp → vì sao tốt hơn → chi phí/rủi ro → cách kiểm chứng) **và** có mục "Năng lực không được làm mất". Không có baseline ⇒ giữ DEFER/NEEDS EVIDENCE. Đây là luật để tránh lặp lại lỗi cũ: khôi phục hình thức mà mất nghiệp vụ.
 
 **Bất biến toàn cục (áp cho mọi mục)** — không được làm mất:
-1. Ritual fidelity: nội dung lòng sớ phải khớp gốc (đã nghiệm thu Phúc Thọ, mở rộng sau khi duyệt).
+1. Ritual fidelity: nội dung lòng sớ phải khớp gốc **và được anh nghiệm thu rõ ràng**; hiện Phúc Thọ mới đạt mức bằng chứng kỹ thuật F1–F2 (xem `H` §0.4), **chưa có chấp thuận nghiệm thu**; mở rộng mẫu khác phải chờ duyệt.
 2. Không mất dữ liệu người dùng: autosave phải có trạng thái, xoá phải có hoàn tác, xoá mềm phải khôi phục được.
 3. Không in trùng ngoài ý muốn; không báo "đã in" khi chưa chắc.
 4. Cách ly tenant: dữ liệu nghiệp vụ theo tenant, thư viện mẫu dùng chung.
@@ -36,7 +36,7 @@ Mỗi nhóm chức năng nhận đúng **một** nhãn:
 | D1 | Không gian làm việc theo công việc (desktop) | 7 route rời, mỗi route 1 việc; quay lại bằng AppBar | 6 route + modal, mỗi bước 1 màn | **IMPROVE** | Anh chỉ rõ: nhiều khoảng trắng + nhiều thao tác; cần workspace theo nhiệm vụ | ⏳ |
 | D2 | Danh sách hộ: tìm/sort/lọc theo cột, chọn nhiều | Có sort 5 cột + lọc server (`filterCustomer`, 700 ms) + tick selection `[V]` | Có ô `q`, không sort cột, không lọc theo điện thoại, không chọn nhiều `[V]` | **RESTORE** (năng lực) + IMPROVE (UI) | Thiếu chọn nhiều ⇒ mất in hàng loạt; thiếu sort/lọc ⇒ chậm với 400+ hộ | ⏳ |
 | D3 | Nhập tín chủ trực tiếp trên lưới + autosave | Handsontable, autosave từng ô, thêm dòng bằng menu chuột phải `[V]` | Form + nút Lưu, ESC/Enter có thể mất dữ liệu `[V]` | **IMPROVE** | Giữ tốc độ nhập của gốc nhưng bỏ Handsontable; autosave có trạng thái + Undo | ⏳ |
-| D4 | Undo/Redo | Có `UndoRedo` core `[V]` | Không có `[V]` | **RESTORE** | Sửa nhầm khi nhập hàng loạt là rủi ro thật | ⏳ |
+| D4 | Undo/Redo | Có `UndoRedo` core nhưng **chỉ 10 bước, chỉ chuột phải trên lưới, RAM-only, bị autosave ghi đè** `[V]` | Không có `[V]` | **RESTORE** (tốt hơn gốc: Ctrl+Z/Ctrl+Shift+Z, ≥50 bước, ghi ngược server, chặn tại mốc đã gửi in) | Sửa nhầm khi nhập hàng loạt là rủi ro thật; gốc có nhưng người dùng khó chạm tới | ⏳ |
 | D5 | Giới tính / xưng hô trên form tín chủ | Có cột giới tính + xưng hô trong cùng lưới `[V]` | Đã khôi phục (one-field name + gender + xưng hô) — commit `817928b` `[V]` | **KEEP** (đã xong) | Đã làm, đang chờ nghiệm thu Phúc Thọ | ✅ (đã làm theo m06542) |
 | D6 | Địa chỉ cúng + nơi cúng + ngạch sớ | Có tab Địa chỉ, chọn nơi cúng/ngạch sớ trong tab Cúng `[V]` | Có UI cơ bản; `ngachSoRieng` của tín chủ không có UI `[V]` | **RESTORE** (phần thiếu) | Ngạch sớ riêng ảnh hưởng nội dung sớ | ⏳ |
 | D7 | Soạn sớ: chọn mẫu, bộ sớ, ngôn ngữ, xem trước cùng ngữ cảnh | 1 màn In gồm chọn mẫu + tùy chỉnh + xem trước `[V]` | Route `#/so/:id` + tab, chuyển màn nhiều lần `[V]` | **IMPROVE** | Anh yêu cầu preview + sửa + in cùng ngữ cảnh | ⏳ |
@@ -44,9 +44,9 @@ Mỗi nhóm chức năng nhận đúng **một** nhãn:
 | D9 | In hàng loạt (nhiều hộ × nhiều mẫu) | Tick chọn trên bảng rồi In danh sách `[V]` | **Không có** — 1 job = 1 hộ × 1 mẫu `[V]` | **RESTORE** + IMPROVE (thiết kế hàng đợi) | Anh đã đồng ý khôi phục in hàng loạt | ✅ (đồng ý nguyên tắc) |
 | D10 | Theo dõi tiến độ in / pause / resume / cancel / in lại phần thiếu | Không có `[V]` | Không có `[V]` | **ADD** | In 1.000 lá mà không kiểm soát được là không dùng được | ⏳ |
 | D11 | Lịch sử in phân trang + lọc | Không có `[V]` | Cap 50 job, không offset `[V]` | **IMPROVE** | Mất khả năng tra cứu/in lại | ⏳ |
-| D12 | `printBackground` + 2 chế độ giấy | Không bật (đúng giấy in sẵn, sai giấy trắng) `[V]` | Luôn bật (đúng giấy trắng, sai giấy in sẵn) `[V]` | **NEEDS EVIDENCE → IMPROVE** | Phải có profile giấy; anh chưa chốt | ⏳ chờ anh chốt |
+| D12 | Chế độ giấy + in nền | Không chèn CSS nền vào HTML in ⇒ in ra trắng `[V]`; nền vàng chỉ là hiệu ứng client (`editor.min.js`) | Bật `printBackground:true` nhưng **cờ vô hiệu**: đo 2 PDF khác cờ đều `yellowShare = 0,0`, `computedBackgroundImage = "none"` `[V]` | **IMPROVE** (thay `printBackground` bằng `paperProfile.mode: preprinted\|blank`; onboarding chọn 1 lần + in thử 1 lá; `blank` mới chèn CSS nền server-side) | Không có nền trong PDF ở cả hai bản ⇒ đây là năng lực mới, không phải bật cờ; quyết định thật là chế độ giấy | ⏳ |
 | D13 | `pageRanges: [1]` cắt trang 2+ | Gốc cắt `[V]` | Không cắt `[V]` | **KEEP** (Next) | Cắt trang là lỗi gốc; Next in đủ trang đúng hơn. Nhưng phải kiểm mẫu dài > 1 trang | ⏳ |
-| D14 | Từ điển 12 loại (UI quản trị) | 12 loại, có màn quản trị? `[?]` (Settings 6 khối, 26 control) | API 12, UI khai 10, không màn quản trị `[V]` | **NEEDS EVIDENCE** | Chưa rõ gốc có cho sửa từ điển hay chỉ đọc | ⏳ |
+| D14 | Từ điển 12 loại (UI quản trị) | **CÓ** màn quản trị đầy đủ: 12 loại, thêm/sửa/xoá, `TabTuDien/index.js` + `router.js:67 app.delete('/tu-dien')` `[V]` | API 12, UI khai 10, **không có màn quản trị** `[V]` | **RESTORE** | Sửa Nôm/Họ tên/Nơi cúng/Xưng hô đổi trực tiếp chữ trên sớ lần render sau ⇒ năng lực nghiệp vụ, không phải tiện ích | ⏳ |
 | D15 | Liêm luật / sửa config render | Có model `liemluatsos`, engine đọc `[V]` | API đọc, **không UI**, UI sửa `templateRules` không tới engine `[V]` | **NEEDS EVIDENCE → RESTORE** | Nếu thầy cần chỉnh luật in thì đây là năng lực thật; nếu không, phải bỏ UI gây hiểu nhầm | ⏳ |
 | D16 | Quản lý mẫu sớ (tạo/sửa/nhân bản mẫu) | Có tab Tài nguyên, `editor.min.js` `[V]` | Chỉ đọc (engine `allowTemplateWrite=false`) `[V]` | **DEFER** | Sửa mẫu là việc chuyên môn, rủi ro cao; chưa có yêu cầu rõ | ⏳ |
 | D17 | Import/Export/Backup/Restore | Có `checkrestores`, `duplicateds`, backup? `[?]` | Không có `[V]` | **NEEDS EVIDENCE** | Chưa rõ gốc có thật; nếu có thì đây là năng lực sống còn khi đổi máy | ⏳ |
@@ -64,7 +64,7 @@ Mỗi nhóm chức năng nhận đúng **một** nhãn:
 | D29 | Khôi phục xoá mềm | ? `[?]` | Xoá mềm nhưng không route khôi phục `[V]` | **ADD** | Xoá nhầm hộ khách quen là thảm họa | ⏳ |
 | D30 | Hiệu năng UI với 400+ hộ / 20.000 tín chủ | Handsontable ảo hoá `[I]` | Chưa đo với dữ liệu lớn `[?]` | **NEEDS EVIDENCE** | Phải benchmark trước khi hứa | ⏳ |
 
-**Tổng hợp**: RESTORE 6 (D2, D4, D6, D9, D27, +D15 nếu có bằng chứng) · IMPROVE 9 · ADD 6 · KEEP 2 · DEFER 3 · NEEDS EVIDENCE 4.
+**Tổng hợp** (đã cập nhật theo `H` §A): **RESTORE 7** (D2, D4, D6, D9, D14, D27, +D15 nếu anh xác nhận cần liêm luật) · **IMPROVE 10** (gồm D12) · **ADD 6** · **KEEP 2** · **DEFER 3** · **NEEDS EVIDENCE 3** (D15, D17, D30 — giảm 1 vì D14 đã có bằng chứng).
 
 **Chỉ 2 mục đã được anh duyệt rõ**: D5 (đã làm theo m06542) và D9 (đồng ý nguyên tắc khôi phục in hàng loạt). Còn lại đều là đề xuất.
 
@@ -180,9 +180,9 @@ Mỗi mục dưới đây là **một đơn vị thiết kế**, không phải v
 
 ## 4. Cần anh quyết để mở khoá
 
-1. **D12 `printBackground`**: chốt 2 profile giấy (blank/preprinted) và mặc định `blank`? (cần để thiết kế xong B7)
+1. **D12 chế độ giấy**: chốt cách chọn `preprinted`/`blank` khi onboarding (G1 trong `H`). Bỏ câu hỏi `printBackground` — đo cho thấy cờ này vô hiệu, nền không được vẽ ở PDF `[V]`.
 2. **D15 liêm luật**: thầy có cần chỉnh luật in không? Nếu không, tôi đề xuất **ẩn UI sửa `templateRules`** để tránh hiểu nhầm "đã đổi mà bản in không đổi".
-3. **D14/D17 từ điển + backup**: gốc có cho sửa từ điển / có backup-restore thật không? Nếu anh không nhớ, tôi cần chạy app gốc hợp lệ (không vượt license) hoặc chấp nhận UNVERIFIED.
+3. **D17 backup/restore**: đây là câu **duy nhất** còn thiếu bằng chứng trong nhóm này (D14 đã xác minh gốc có CRUD từ điển `[V]`). Nếu anh không nhớ, cần chạy app gốc hợp lệ hoặc giữ UNVERIFIED.
 4. **D23 đợt công việc**: đồng ý mô hình **lai** (hộ là nguồn sự thật; đợt chỉ là hàng đợi dòng tường minh) thay vì "đợt là trung tâm"?
-5. **D22 khách vãng lai**: lưu dữ liệu vãng lai bao lâu (đề xuất 30 ngày, có nút xoá ngay)?
-6. **Thứ tự increment**: xem `G. IMPLEMENTATION-ROADMAP.md` — tôi đề xuất bắt đầu bằng **B2 (danh sách hộ + chọn nhiều) → B6 (in hàng loạt) → B3 (lưới nhập + undo)**, vì đó là 3 năng lực mất mát lớn nhất và ít rủi ro nhất về ritual fidelity.
+5. **D22 khách vãng lai**: lưu bao lâu — đề xuất **đến hết phiên + nút "lưu thành hộ"**, **không** TTL tự động (xem `H` G3).
+6. **Thứ tự increment**: xem `H` §D (Roadmap V2) — đề xuất **I0 fidelity harness → I1 workspace V0 + danh sách hộ → I2 nhập liệu nhanh → I3 in hàng loạt V1 kèm profile giấy tối thiểu**. Roadmap cũ (`G`) đã được thay; xem `G` để biết lý do đổi.

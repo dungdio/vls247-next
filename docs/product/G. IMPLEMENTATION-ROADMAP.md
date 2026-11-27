@@ -1,6 +1,10 @@
 # G. IMPLEMENTATION-ROADMAP — thứ tự increment
 
-> Trạng thái: **đề xuất để duyệt**. Không bắt đầu cho tới khi anh duyệt.
+> **SUPERSEDED — 2026-11-27.** Roadmap này đã bị thay bởi `H. DESIGN-REVIEW.md` §D (**Roadmap V2**). Giữ file để tra cứu lịch sử.
+> Lý do thay: (1) workspace bị đặt ở increment cuối ⇒ lặp lại lỗi "làm nhiều màn rồi mới gộp"; nay khung W0 nằm ở I1. (2) Profile giấy chỉ xuất hiện sau in hàng loạt ⇒ không thể nghiệm thu luồng in vật lý; nay profile tối thiểu nằm **trong** I3. (3) Thiếu increment bằng chứng fidelity; nay có I0 (thang F1–F6). (4) `printBackground` bị coi là quyết định kỹ thuật; đo lại cho thấy cờ này vô hiệu.
+> Đọc `H` §D để biết thứ tự hiện hành (I0 → I1 → I2 → I3 → …) và `H` §E cho các quyết định cần anh chốt.
+
+> Trạng thái: ~~đề xuất để duyệt~~ (đã thay thế). Không bắt đầu cho tới khi anh duyệt Roadmap V2.
 > Nguyên tắc: mỗi increment phải **ra một phần ứng dụng có UI kết nối thật, dùng được, kiểm thử được** — không làm backend trước rồi cuối dự án mới dựng UI.
 
 ## 0. Ràng buộc thứ tự (không thể đảo)

@@ -2,6 +2,9 @@
 
 > Phạm vi: **chỉ** lòng sớ Phúc Thọ + workflow liên quan (m06542). Mọi mục dưới đây gắn nhãn
 > VERIFIED / INFERRED / UNVERIFIED / CONFLICT. Không tuyên bố "khớp gốc 100%".
+> **Trạng thái nghiệm thu: CHƯA CÓ.** Tài liệu này tổng hợp bằng chứng kỹ thuật (mức F1–F2 theo
+> `docs/product/A. PRODUCT-PRINCIPLES.md` §2bis); chỉ anh mới chuyển được sang mức F6. Đọc thêm
+> `docs/product/H. DESIGN-REVIEW.md` §0.4 trước khi trích dẫn bất kỳ dòng nào ở đây.
 > Bằng chứng sống: `docs/uat/phuctho4/` (ảnh + `report.json`), tái lập bằng
 > `node scripts/dev/capture-phuctho.mjs --out docs/uat/phuctho-N`.
 
@@ -31,7 +34,7 @@
 | Sinh | 3 cột `Năm sinh (Tuổi âm)` / `Ngày sinh` / `Tháng sinh` | `#pf-year` / `#pf-day` / `#pf-month`, không bắt buộc | **PARTIAL** — gốc gửi `dob` chuỗi `YYYY-MM-DD` (`mod-00` cho ngày/tháng trống), Next gửi object `{day,month,year}` |
 | Bắt buộc | chỉ họ tên (`index.js:231`) | chỉ họ tên (`if (!body.fullName)`) | **EXACT** |
 
-## 3. Nền giấy vàng + hoa văn (VERIFIED, đã khôi phục)
+## 3. Nền giấy vàng + hoa văn (VERIFIED **trên preview màn hình**; KHÔNG có trong PDF/in)
 
 - 5 asset gốc trích từ module `./app/server/vlstpl_engine/bg_base64_map.js` của
   `analysis/main.prod.js` → `docs/forensics/assets/paper/*.jpg` (md5 trong `index.json`).
@@ -41,8 +44,13 @@
   `url("data:image/jpeg;base64,/9j/4AAQSkZJ…")`, `#vlscontent = 1760×1106px`.
 - Ảnh chụp `04-so-phuc-tho-only.png`: **35,5%** điểm ảnh vàng, 2,8% tối
   (`node scripts/dev/pixel-audit.mjs`). Test khoá: `tests/golden/bg.test.mjs`.
+- **Ranh giới quan trọng (đo 2026-11-27)**: nền vàng là **lớp client**, không nằm trong PDF.
+  Hai PDF sinh từ cùng HTML, khác mỗi `printBackground`, đều có `yellowShare = 0,0` và
+  `computedBackgroundImage = "none"` (`docs/product/print-background-test.json`,
+  `evidence/bg-true.pdf`, `bg-false.pdf`). Muốn in nền lên giấy trắng phải chèn CSS
+  server-side — là năng lực mới, xem `docs/product/E. PRINT-SCALE-DESIGN.md` §2.
 - **UNVERIFIED**: so khớp pixel 1:1 với ảnh chụp app gốc (chưa có reference do người dùng cung cấp);
-  chưa đo vị trí hoa văn so với gốc.
+  chưa đo vị trí hoa văn so với gốc; chưa in thử giấy thật.
 
 ## 4. Nội dung sớ sinh ra (VERIFIED bằng text trích từ preview)
 

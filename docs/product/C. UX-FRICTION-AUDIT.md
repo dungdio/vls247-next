@@ -35,7 +35,7 @@
 | T13 | Đổi nơi cúng cho **một lần in** | 2 (tab `Tùy chỉnh cúng` → sửa) | **không có** (đổi ở tab Cúng của hộ = đổi vĩnh viễn) | −1 năng lực | `PrintPage/index.js:253-255`; `households.js` tab ceremony |
 | T14 | In khách vãng lai | **không có** (phải tạo hộ, ghi DB) | **không có** (phải tạo hộ, ghi DB) | 0 | `ThongTinSo/index.js:97-111` |
 | T15 | Biết dữ liệu đã lưu chưa | mơ hồ (autosave từng ô, không chỉ báo) | rõ hơn (nút Lưu + toast) nhưng autosave = 0 | khác nhau, đều chưa tốt | `households.js`; `ui.js` |
-| T16 | Hoàn tác 1 sửa nhầm | **không có** Undo/Redo | **không có** Undo/Redo | 0 | grep `undo|redo` trong `packages/web` = 0 `[V]` |
+| T16 | Hoàn tác 1 sửa nhầm | **có nhưng rất hẹp**: 10 bước, chỉ chuột phải trên lưới (`'Hoàn tác'`), RAM-only, không Ctrl+Z, bị autosave ghi đè (`core/UndoRedo.js`) | **không có** | −1 năng lực | `core/UndoRedo.js`; `NewTabTinChu/index.js` ~14940 `[V]`; grep `undo\|redo` trong `packages/web` = 0 `[V]` |
 
 Đọc bảng: Next **hơn** gốc ở T10/T11 (lịch sử job) và T15 (ý thức lưu), **kém** nặng ở T3/T6/T8 (nhập liệu, in hàng loạt, sửa tại chỗ), **mất** năng lực ở T2/T13/T14.
 
@@ -94,7 +94,7 @@ Theo yêu cầu mục 8 của chỉ đạo, ba điểm `B1`, `B10`, `C1` trong `
 | F1 | Nhập liệu 20 tín chủ đắt gấp ~2,5 lần gốc | T3 | Người nhập liệu là người dùng nhiều giờ nhất |
 | F2 | In hàng loạt mất hoàn toàn mô hình "tick là in" | T6 | Chặn đúng năng lực khách hàng cần nhất (mùa cao điểm) |
 | F3 | Sửa chữ Hán–Nôm phải rời preview, 2 lần đổi ngữ cảnh | T8 | Chính là công việc của thầy; sửa gấp là tình huống thật |
-| F4 | Không có Undo/Redo, không autosave | T15/T16 | Sửa nhầm = mất dữ liệu; người mới sợ bấm |
+| F4 | Không có Undo/Redo dùng được (gốc chỉ có 10 bước qua chuột phải, RAM-only); Next không autosave | T15/T16 | Sửa nhầm = mất dữ liệu; người mới sợ bấm |
 | F5 | Không có override theo lần in (nơi cúng/địa chỉ/số bản) | T13 | Buộc sửa dữ liệu gốc hoặc in sai địa chỉ |
 | F6 | Job in kẹt vĩnh viễn, không phân biệt "đã gửi" và "đã in" | T9/T10 + `app.mjs:1059-1070` | In trùng hoặc mất việc, không ai biết |
 
@@ -108,8 +108,7 @@ Giải pháp cho F1–F6 nằm ở `D. WORKFLOW-REDESIGN.md` (F1, F3, F4, F5) v�
 
 | Phép đo | Kết quả | Nguồn |
 |---|---|---|
-| PDF 1 trang, lần đầu (Chrome cold) | **1.947 ms** | `pdf-latency.json` |
-| PDF 1 trang, các lần sau | **703 / 623 / 597 ms** (trung vị ~650 ms) | `pdf-latency.json` |
+| PDF 1 trang, các lần sau (warm) | **660 / 635 / 996 / 589 ms** — trung vị **660 ms** | `pdf-latency.json` (đo 2026-11-27) |
 | 8 trang tuần tự | 5.826 ms → **728 ms/trang → 82 trang/phút** | `pdf-throughput.json` |
 | 8 trang song song (cùng 1 tiến trình Chrome) | 3.355 ms → **419 ms/trang → 143 trang/phút** | `pdf-throughput.json` |
 | Kích thước PDF 1 trang A3s | 135.609 B | `pdf-latency.json` |
@@ -127,12 +126,12 @@ Phân biệt 4 loại, không gộp:
 1. **Data parity** — cùng dữ liệu vào, engine sinh cùng nội dung chữ. Đã có bằng chứng một phần (golden 10/10, L1/L2 737 PASS) nhưng baseline do chính candidate sinh (`REF-STALENESS.md`, `TEAM-re-runtime` Q4) ⇒ **không** dùng để khẳng định khớp gốc; cần reference độc lập.
 2. **Visual parity** — nhìn giống. **UNVERIFIED 100%** vì không có ảnh gốc; hiện chỉ có số liệu pixel của Next (`yellowShare 0.3568`) và md5 asset khớp bundle.
 3. **Behavioral parity** — cùng thao tác cho cùng kết quả. Có bằng chứng theo mã (bảng UC), nhưng **không phải mục tiêu** — Next được phép tốt hơn.
-4. **Print parity** — bản in giấy giống bản gốc. **UNVERIFIED**; gốc không bật `printBackground`, cắt trang 2+ (`pageRanges:[1]`), Next ngược lại cả hai ⇒ phải quyết định sản phẩm (xem `E` §2).
+4. **Print parity** — bản in giấy giống bản gốc. **UNVERIFIED**; gốc không bật `printBackground`, cắt trang 2+ (`pageRanges:[1]`). **Sửa so với bản trước**: Next bật `printBackground:true` nhưng **cờ này vô hiệu** — đo 2 PDF (cùng HTML, khác cờ) đều `yellowShare = 0,0`, `computedBackgroundImage = "none"` `[V]` (`docs/product/print-background-test.json`) ⇒ cả hai bản đều in trên giấy trắng nền; muốn in nền phải chèn CSS server-side (năng lực mới). Xem `H. DESIGN-REVIEW.md` §0.1, §C.3.
 
 ---
 
 ## 7. Kết luận audit
 
 - Next hiện tại **không** "gần đủ": thiếu mô hình in hàng loạt, thiếu nhập liệu nhanh, thiếu override theo lần in, thiếu Undo — tức thiếu đúng những việc chiếm nhiều thời gian nhất của người dùng.
-- Gốc **không** phải chuẩn UX: nhập liệu tốt nhưng điều hướng rời rạc, không có undo, tạo rác dữ liệu (hộ rỗng), không có lịch sử in.
+- Gốc **không** phải chuẩn UX: nhập liệu tốt nhưng điều hướng rời rạc, undo chỉ 10 bước qua chuột phải, tạo rác dữ liệu (hộ rỗng), không có lịch sử in.
 - Vì vậy thiết kế mới phải **lấy hành vi tốt của gốc** (nhập tại lưới, tick-là-in, sửa trên preview) **và** bỏ mô hình màn hình của gốc.

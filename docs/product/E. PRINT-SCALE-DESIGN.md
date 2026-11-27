@@ -28,18 +28,34 @@
 
 | Phép đo | Kết quả |
 |---|---|
-| PDF 1 trang A3s, cold | 1.947 ms |
-| PDF 1 trang A3s, warm | 597–703 ms (trung vị ~650 ms) |
+| PDF 1 trang A3s, warm (4 lần đo cùng phiên) | **660 / 635 / 996 / 589 ms** — trung vị **660 ms** |
 | 8 trang tuần tự | 5.826 ms → **728 ms/trang → 82 trang/phút** |
 | 8 trang song song (1 Chrome) | 3.355 ms → **419 ms/trang → 143 trang/phút** |
 | PDF 1 trang | 135.609 B |
 | HTML 1 sớ | ~756 KB (trong đó 130.307 ký tự base64 nền giấy) |
 
+Nguồn: `docs/product/pdf-latency.json` (đo 2026-11-27) + `docs/product/pdf-throughput.json`. **Không** còn dùng số "cold 1.947 ms": file đo không có giá trị này (số cũ từ phiên trước chưa được lưu) — `[V]` đã đối chiếu. Cold start thật của Chrome chưa được đo riêng với timestamp.
+
 **Kết luận đo**: render **không** phải điểm nghẽn ở quy mô 1.000–5.000 lá (7–61 phút render bằng 1 tiến trình). Điểm nghẽn thật là **máy in vật lý** (chưa đo được) và **spooler Windows**.
 
 ---
 
-## 2. Quyết định printBackground (yêu cầu mục 1-B: chưa chốt — đây là phân tích, không chọn thay anh)
+## 2. Chế độ giấy (đã đo lại — `printBackground` là cờ vô hiệu)
+
+### 2.0 Kết quả đo mới làm đổi bài toán `[V]`
+
+Thí nghiệm cùng HTML preview (mẫu 504, hộ `Hộ Phúc Thọ 202611260428`, A3s), cùng Chrome, chỉ khác cờ:
+
+| Cờ | File | Byte | `yellowShare` | `computedBackgroundImage` |
+|---|---|---|---|---|
+| `printBackground: true` | `evidence/bg-true.pdf` | 62.133 | **0,0** | `none` |
+| `printBackground: false` | `evidence/bg-false.pdf` | 62.130 | **0,0** | `none` |
+
+Nguồn: `docs/product/print-background-test.json`, `scripts/dev/analyze-pdf-bg.py`.
+
+⇒ **Cả hai bản in ra đều không có nền.** CSS `background-image` chỉ được `editor.min.js` gán **ở client preview**; HTML đưa sang Chrome để in không có luật nào vẽ nền (xác minh: `background-image` xuất hiện **0 lần** trong `main.prod.js`; `packages/api/src/pdf.mjs` chỉ bọc `@font-face`).
+
+Hệ quả: bật/tắt `printBackground` **không phải** quyết định cốt lõi. Quyết định cốt lõi là **chế độ giấy**; còn "in nền lên giấy trắng" là **năng lực mới phải xây** (chèn CSS + asset nền vào bản in server-side), không phải một cờ.
 
 ### 2.1 Hai chế độ giấy (khác nhau về bản chất, không phải tùy chọn thẩm mỹ)
 
@@ -47,8 +63,8 @@
 |---|---|---|
 | Người dùng | Mới bắt đầu, in thử, in số lượng ít | Thầy chuyên nghiệp, in hàng nghìn |
 | Giấy | A3s/A2 trắng | Giấy sớ vàng có hoa văn + triện in sẵn |
-| Cần in nền? | **Có** (nếu không, tờ giấy trắng trơn) | **Không** (đã có nền; in nền nữa = tốn mực + lệch màu) |
-| `printBackground` | `true` | `false` |
+| Cần vẽ nền? | **Có** (nếu không, tờ giấy trắng trơn) | **Không** (đã có nền; in nền nữa = tốn mực + lệch màu) |
+| Cách làm | **chèn CSS nền server-side** (năng lực mới, hiện chưa có) | không chèn nền |
 | Rủi ro | Tốn mực, khô chậm, màu có thể lệch | Không khớp hoa văn nếu canh lề sai 1–3 mm |
 | Cách kiểm | So ảnh PDF với ảnh nền gốc | So **vị trí chữ** với ô in trên giấy thật |
 
@@ -56,17 +72,18 @@
 
 | # | PDF xem trước trên màn hình | PDF gửi máy in | Dùng khi |
 |---|---|---|---|
-| 1 | Có nền | Có nền | Giấy trắng, in ít |
+| 1 | Có nền | Có nền (nền vẽ server-side) | Giấy trắng, in ít |
 | 2 | Có nền | **Không nền** | Giấy sớ in sẵn — xem trên màn hình vẫn thấy nền để canh chữ |
 | 3 | Không nền | Không nền | Kiểm chữ thuần (đối chiếu ký tự) |
 | 4 | Không nền | Có nền | Không khuyến nghị (khó kiểm trước khi in) |
 
-**Đề xuất**: tách **2 loại PDF** trong hệ thống, không dùng 1 cờ cho tất cả:
-- `previewPdf`: luôn có nền (để người dùng thấy tờ sớ thật). Dùng cho màn hình, không gửi máy in.
-- `printPdf`: theo **profile giấy** của lần in: `paperProfile = 'blank' | 'preprinted'`.
-  - `blank` → `printBackground:true`.
-  - `preprinted` → `printBackground:false`.
+**Đề xuất**: tách **2 loại PDF** trong hệ thống, điều khiển bằng `paperProfile`, **không** dùng cờ Chrome:
+- `previewPdf`: luôn hiện nền (màn hình, không gửi máy in) — nền có thể là lớp phủ client, không cần nằm trong PDF.
+- `printPdf`: theo `paperProfile.mode`:
+  - `blank` → **chèn CSS nền vào HTML** (asset 5 JPEG đã trích từ bundle gốc) rồi `page.pdf` (cờ `printBackground:true` chỉ là điều kiện cần, **không đủ** — phải kiểm pixel vàng > 0,3).
+  - `preprinted` → không chèn, không cần cờ.
 - Profile lưu ở **cài đặt in của máy in** (không phải của hộ), hiện rõ trên dòng đợt in ("Máy A3s — giấy in sẵn").
+- **Không mặc định ngầm**: onboarding bắt chọn một lần + in thử 1 lá trước khi cho in > N lá (xem `H` §C.3, G1).
 
 ### 2.3 Vị trí nội dung (rủi ro lớn nhất của chế độ B)
 
@@ -79,13 +96,13 @@ Chế độ B sai nếu chữ lệch so với ô in sẵn. Ba biện pháp:
 
 ### 2.4 Đề xuất P-E1 (7 mục)
 
-1. **Vấn đề**: hiện Next luôn `printBackground:true`, gốc luôn không ⇒ không chế độ nào đúng cho cả hai kiểu giấy; người dùng giấy sớ in sẵn sẽ tốn mực và lệch màu.
-2. **Ví dụ**: thầy in 800 lá trên giấy sớ vàng in sẵn; nếu bật nền, mỗi lá in đè cả nền + hoa văn ⇒ chậm, bẩn, lệch.
-3. **Gốc**: không bật nền (đúng cho giấy in sẵn), nhưng cũng không có chế độ cho giấy trắng. **Next**: luôn bật nền ⇒ sai cho giấy in sẵn.
-4. **Giải pháp**: profile giấy theo máy in (`blank|preprinted`), 2 loại PDF (preview/print), hiệu chuẩn offset X/Y, hiện profile trên dòng đợt in.
-5. **Vì sao tốt hơn**: đúng cho cả hai nhóm người dùng; giảm mực/thời gian; kiểm soát được lệch.
-6. **Chi phí/rủi ro**: ~2–3 ngày (profile + 2 loại PDF + UI chọn). Rủi ro: người dùng chọn sai profile ⇒ phải có preview khác biệt rõ + cảnh báo khi in hàng loạt > 50 lá.
-7. **Kiểm chứng**: PDF preview có nền (kiểm pixel vàng > 30%); PDF print của profile `preprinted` **không** có ảnh nền (kiểm 0 `DCTDecode` của ảnh nền, hoặc so bytes giảm ~95 KB); in thử 1 lá trên giấy thật + ảnh chụp (cần máy in).
+1. **Vấn đề**: không bản nào (gốc hay Next) vẽ nền vào PDF; nền vàng chỉ là hiệu ứng client. Người dùng giấy trắng nhận tờ sớ trắng nền (thiếu hoa văn), người dùng giấy sớ in sẵn không bị ảnh hưởng — nhưng không ai kiểm soát được mình đang ở chế độ nào.
+2. **Ví dụ**: mở preview thấy nền vàng đầy đủ, in ra tờ trắng trơn → tưởng lỗi máy in; ngược lại, nếu sau này chèn nền vô điều kiện thì thầy in 800 lá giấy sớ sẽ in đè nền, tốn mực và lệch màu.
+3. **Gốc**: không chèn nền (tình cờ đúng cho giấy in sẵn, sai cho giấy trắng) và không có khái niệm chế độ giấy. **Next**: cũng không có nền trong PDF, nhưng lại bật `printBackground:true` gây cảm giác "đã bật nền" ⇒ nguy hiểm về nhận thức.
+4. **Giải pháp**: `paperProfile` theo máy in (`preprinted|blank` + `offsetXMm/offsetYMm` + `scale`), 2 loại PDF (preview/print), `blank` mới chèn CSS nền server-side, onboarding chọn 1 lần + in thử 1 lá, hiện profile trên dòng đợt in.
+5. **Vì sao tốt hơn**: đúng cho cả hai nhóm người dùng; hết hiểu nhầm "preview vàng = in ra vàng"; giảm mực/thời gian khi dùng giấy sớ; kiểm soát được lệch vị trí.
+6. **Chi phí/rủi ro**: ~2–3 ngày cho phần tối thiểu (profile + 2 loại PDF + UI chọn + in thử); hiệu chuẩn nâng cao làm sau nhưng **schema phải có sẵn**. Rủi ro: chọn sai profile ⇒ preview phải khác biệt rõ + chặn in hàng loạt khi profile chưa được in thử.
+7. **Kiểm chứng**: `mode=blank` ⇒ `yellowShare` của PDF **> 0,3** (hiện tại 0,0 `[V]`); `mode=preprinted` ⇒ không có ảnh nền trong PDF (bytes giảm ~95 KB); cả hai phải có test tự động đọc pixel, không chỉ "tạo được PDF". In thử giấy thật vẫn `[?]`.
 
 ---
 

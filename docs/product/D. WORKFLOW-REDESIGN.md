@@ -156,6 +156,22 @@ Ba vùng này **không phải 3 tab**: chúng cùng hiện, cùng ngữ cảnh, 
 | **A. Thêm + sửa 20 tín chủ** | 20 × 5 = **100** thao tác, 20 modal | **~40** thao tác (gõ + Tab/Enter), 0 modal, 0 lần Lưu | Đo bằng E2E bàn phím |
 | **B. Phát hiện 1 chữ Hán sai khi xem trước → sửa → in** | **6** thao tác, 2 lần đổi ngữ cảnh, 1 modal | **2** thao tác (double-click chữ → sửa; bấm In lại), 0 ngữ cảnh | Gồm cả bước kiểm lại preview |
 
+### 9.1 Con số "100 hộ = 3 thao tác" — phải nói kèm điều kiện
+
+Con số cũ chỉ đúng trong **một** trường hợp. Bảng dưới đây là cách đo minh bạch (`H` §C.7):
+
+| Bối cảnh | Trạng thái đầu | Cách chọn | Click | Đổi ngữ cảnh | Gõ lại |
+|---|---|---|---|---|---|
+| 100 hộ in 1 mẫu — **theo bộ lọc** | đã lọc sẵn (ví dụ "có in tháng 7") | `Chọn tất cả kết quả` | **3** | 1 | 0 |
+| 100 hộ in 1 mẫu — **Shift-range** | danh sách đầy đủ, 100 hộ liền nhau | click đầu + Shift+click cuối | **~6** | 1 | 0 |
+| 100 hộ in 1 mẫu — **chọn lẻ** | không lọc, rải rác | click từng dòng | **~103** | 1 | 0 |
+
+Nguyên tắc: **không quảng cáo con số của trường hợp tốt nhất cho mọi trường hợp**; và một bước xác nhận thêm có thể hợp lý nếu nó chặn hậu quả nghiêm trọng (in đè hàng trăm lá). Xem `H` §C.1.
+
+### 9.2 Workspace phải có từ increment đầu
+
+Bản trước để workspace ở increment cuối (I8) — **sai**: nó tái diễn lỗi cũ (làm nhiều màn rồi mới gộp). Nay: khung tối thiểu W0 (1 route `#/w/<id>`, 3 vùng với preset `nhập/soạn/in`, thanh lệnh theo nhiệm vụ, trạng thái lưu luôn hiện) nằm trong **I1**, các increment sau chỉ đổ nhiệm vụ vào khung. Chi tiết: `H` §C.4 + §D.
+
 ---
 
 ## 10. Kịch bản xuyên suốt (bắt buộc theo yêu cầu mục 4-D)

@@ -1,0 +1,21 @@
+{
+  "measuredAt": "2026-11-27T10:25:27.120Z",
+  "base": "http://127.0.0.1:3110",
+  "templateId": 504,
+  "householdId": "6b07b58ade67e9a8e4c64af8",
+  "paper": "A3s",
+  "htmlLength": 334458,
+  "hasVlsBg": true,
+  "computedBackgroundImage": "none",
+  "pdf": {
+    "bgTrue": {
+      "file": "docs\\product\\evidence\\bg-true.pdf",
+      "bytes": 62133
+    },
+    "bgFalse": {
+      "file": "docs\\product\\evidence\\bg-false.pdf",
+      "bytes": 62130
+    }
+  },
+  "note": "Cùng một HTML, cùng Chrome, chỉ khác cờ printBackground. Phân tích pixel bằng PyMuPDF: scripts/dev/analyze-pdf-bg.py"
+}
