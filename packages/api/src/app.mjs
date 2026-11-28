@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { hashPassword, verifyPassword, passwordPolicy } from './password.mjs';
 import { userDto, householdDto, templateDto, templateSetDto, templateRuleDto, printJobDto } from './dto.mjs';
 import { createLegacyRepo } from './legacy.mjs';
+import { createBatchQueue } from './batches.mjs';
 
 const { ObjectId } = mongoose.mongo;
 
@@ -44,7 +45,7 @@ const asOid = (id) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
 const libraryScope = (tenantId) =>
     tenantId === DEFAULT_TENANT ? { tenantId } : { $or: [{ tenantId }, { tenantId: DEFAULT_TENANT }] };
 
-export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '' } = {}) {
+export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '', dataDir = process.env.VLS_DATA_DIR || 'data' } = {}) {
     if (!db) throw new Error('buildApp: thiếu db');
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
 
@@ -1184,6 +1185,143 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         if (!job || !job._id) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
         return printJobDto(job);
     });
+
+    // ---------------- xuất PDF hàng loạt (D3) ----------------
+    // Chỉ xuất PDF; KHÔNG gửi máy in — in vật lý cần cấu hình giấy/máy in đã được duyệt.
+    const batchQueue = createBatchQueue({
+        db: db.db,
+        dataDir: dataDir || 'data',
+        async freeze({ tenantId, templateId, householdId, lang }) {
+            const err = (status, code, message) => Object.assign(new Error(message), { status, code });
+            if (!engine) throw err(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+            const _hh = asOid(householdId);
+            if (!_hh) throw err(400, 'BAD_ID', 'householdId không hợp lệ');
+            const hh = await households.findOne({ _id: _hh, tenantId });
+            if (!hh) throw err(404, 'NOT_FOUND', 'Không tìm thấy hộ');
+            const personCount = await repo.countPersons(hh);
+            if (personCount === 0) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+            if (!hh.legacyId) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có dữ liệu sớ để in');
+            const ov = await repo.getOverride({ tenantId, templateId, householdId: _hh });
+            const { output, snapshot } = await engine.buildSnapshot({
+                longsoId: templateId,
+                familyId: hh.legacyId,
+                lang: lang || undefined,
+                cells: ov.cells,
+            });
+            const pages = (output.worships || []).filter((w) => engine.html(w.lshtml)).length;
+            if (!pages) throw err(422, 'RENDER_FAILED', 'Không có trang nào để in');
+            return { label: hh.name || '', snapshotJson: JSON.stringify(snapshot), pages };
+        },
+        async renderPdf({ snapshotJson, paper }) {
+            if (!makePdf) throw Object.assign(new Error('PDF renderer chưa sẵn sàng'), { status: 503, code: 'PDF_UNAVAILABLE' });
+            const frozen = JSON.parse(snapshotJson);
+            const output = await engine.renderSnapshot(frozen);
+            const parts = (output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
+            if (!parts.length) throw Object.assign(new Error('Không có trang nào để in'), { status: 422, code: 'RENDER_FAILED' });
+            const html = parts.join('<div style="page-break-before:always"></div>');
+            const r = await makePdf(html, { paper: paper || 'A3s' });
+            return { pdf: r.pdf || r.buf || r, pages: parts.length };
+        },
+    });
+    batchQueue.recover().then(() => batchQueue.start()).catch((e) => app.log.error(e));
+
+    const batchSchema = {
+        type: 'object',
+        required: ['templateId', 'householdIds'],
+        additionalProperties: false,
+        properties: {
+            templateId: { type: 'integer' },
+            householdIds: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 500 },
+            lang: { type: 'string', enum: ['qn', 'nom', 'songngu'] },
+            paper: { type: 'string', enum: ['A4', 'A3', 'A3s', 'long', 'super_long', 'A2'] },
+            copies: { type: 'integer', minimum: 1, maximum: 20 },
+        },
+    };
+
+    app.post('/v1/print/batches', { preHandler: authenticate, schema: { body: batchSchema } }, async (req, reply) => {
+        const tenantId = req.user.tenantId;
+        const tpl = await templates.findOne({ _id: req.body.templateId, ...libraryScope(tenantId) }, { projection: { _id: 1 } });
+        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        // Mỗi hộ phải thuộc tenant này — không cho lấy hộ của người khác vào hàng đợi.
+        const ids = [...new Set(req.body.householdIds)];
+        const oids = ids.map(asOid);
+        if (oids.some((o) => !o)) return fail(reply, 400, 'BAD_ID', 'Có id hộ không hợp lệ');
+        const found = await households.countDocuments({ _id: { $in: oids }, tenantId, active: { $ne: false } });
+        if (found !== oids.length) return fail(reply, 403, 'FORBIDDEN', 'Có hộ không thuộc tài khoản này');
+        try {
+            const out = await batchQueue.create({
+                tenantId,
+                createdBy: req.user.uid || null,
+                templateId: req.body.templateId,
+                lang: req.body.lang || null,
+                paper: req.body.paper || 'A3s',
+                copies: req.body.copies || 1,
+                householdIds: oids.map(String),
+            });
+            return reply.code(201).send(out);
+        } catch (err) {
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.get('/v1/print/batches', { preHandler: authenticate }, async (req, reply) => {
+        try {
+            return { items: await batchQueue.list({ tenantId: req.user.tenantId, limit: req.query?.limit }) };
+        } catch (err) {
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.get('/v1/print/batches/:id', { preHandler: authenticate }, async (req, reply) => {
+        try {
+            return await batchQueue.get({
+                tenantId: req.user.tenantId,
+                id: req.params.id,
+                itemStatus: req.query?.status || '',
+            });
+        } catch (err) {
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.post('/v1/print/batches/:id/:action', { preHandler: authenticate }, async (req, reply) => {
+        const action = req.params.action;
+        try {
+            if (action === 'retry') return await batchQueue.retryFailed({ tenantId: req.user.tenantId, id: req.params.id });
+            if (!['pause', 'resume', 'cancel'].includes(action)) return fail(reply, 400, 'BAD_ACTION', 'Hành động không hợp lệ');
+            return await batchQueue.setStatus({ tenantId: req.user.tenantId, id: req.params.id, action });
+        } catch (err) {
+            app.log.error({ err, action: req.params.action }, 'batch action lỗi');
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.get('/v1/print/batches/:id/items/:idx/pdf', { preHandler: authenticate }, async (req, reply) => {
+        try {
+            const { buf, item } = await batchQueue.itemFile({
+                tenantId: req.user.tenantId,
+                id: req.params.id,
+                idx: req.params.idx,
+            });
+            const name = `${item.label || 'so'}-${String(item.idx).padStart(4, '0')}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
+            return reply
+                .header('content-type', 'application/pdf')
+                .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
+                .send(buf);
+        } catch (err) {
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.delete('/v1/print/batches/:id', { preHandler: authenticate }, async (req, reply) => {
+        try {
+            return await batchQueue.remove({ tenantId: req.user.tenantId, id: req.params.id });
+        } catch (err) {
+            return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);
+        }
+    });
+
+    app.addHook('onClose', async () => batchQueue.stop());
 
     return app;
 }

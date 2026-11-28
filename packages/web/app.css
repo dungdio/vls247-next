@@ -574,6 +574,19 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-selbar #ws-seltext { font-size: var(--fs-xs); font-weight: 600; }
 .ws-selactions { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
 .ws-selview { max-height: 50vh; overflow: auto; margin: var(--sp-2) 0; }
+/* --- lượt xuất PDF hàng loạt --- */
+.ws-batch-setup { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin: var(--sp-3) 0; }
+.ws-batch-setup .field { flex: 1 1 180px; }
+.ws-batch-head { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-2); }
+.ws-batch-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
+.ws-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: var(--sp-2) 0; }
+.ws-bar > span { display: block; height: 100%; background: var(--seal); transition: width 240ms ease; }
+.ws-batch-items { max-height: 42vh; display: block; overflow: auto; }
+.chip-pending, .chip-frozen { background: var(--surface-2); }
+.chip-rendering { background: var(--seal-soft); }
+.chip-rendered { background: #e6f4ea; color: #1e6b34; }
+.chip-failed { background: #fdecea; color: #96201a; }
+.chip-cancelled { background: var(--surface-2); color: var(--text-muted); }
 .ws-row { display: flex; align-items: flex-start; gap: 8px; }
 .ws-row-main { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .ws-pick { margin: 3px 0 0; flex: 0 0 auto; width: 16px; height: 16px; accent-color: var(--seal); }

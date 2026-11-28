@@ -9,7 +9,7 @@
  *  - Không giả lập: hành động chưa an toàn (gửi in thật) hiện trạng thái "chưa sẵn sàng".
  */
 
-import { households as HH, persons as PERSONS, templates as TPL, render as RENDER, dict as DICT } from '../api.js';
+import { households as HH, persons as PERSONS, templates as TPL, render as RENDER, dict as DICT, batches as BATCH } from '../api.js';
 import { esc, toast, skeleton, errorBox, retryBtn, downloadBlob, busy, debounce, nameOf, openSheet } from '../ui.js';
 
 const PAPER = ['A3s', 'A2', 'A3', 'long', 'super_long'];
@@ -122,7 +122,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             <button class="btn btn-sm btn-ghost" id="ws-selall" type="button">Chọn tất cả kết quả</button>
             <button class="btn btn-sm btn-ghost" id="ws-selclear" type="button">Bỏ chọn</button>
             <button class="btn btn-sm" id="ws-bulk" type="button" disabled
-                    title="In hàng loạt chưa sẵn sàng: cần cấu hình giấy và máy in đã xác minh (D3)">In hàng loạt…</button>
+                    title="Xuất PDF cho từng hộ đã chọn (chưa gửi máy in)">Xuất PDF hàng loạt…</button>
           </span>
         </div>
         <div class="ws-rows" id="ws-rows" role="listbox" aria-label="Hộ gia đình" aria-multiselectable="true">${skeleton(6)}</div>
@@ -186,6 +186,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         seltext.textContent = `Đã chọn ${n} hộ`;
         $('#ws-selclear').hidden = n === 0;
         $('#ws-selall').hidden = !(n > 0 && state.total > n);
+        btnBulk.disabled = n === 0;
     };
 
     const paintRows = () => {
@@ -280,6 +281,174 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         })();
     };
 
+
+    /* ---------- xuất PDF hàng loạt ---------- */
+
+    const STATUS_VI = {
+        pending: 'Chờ',
+        frozen: 'Đã chốt nội dung',
+        rendering: 'Đang xuất',
+        rendered: 'Đã có PDF',
+        failed: 'Lỗi',
+        cancelled: 'Đã huỷ',
+    };
+    const BATCH_VI = {
+        running: 'Đang chạy',
+        paused: 'Tạm dừng',
+        done: 'Xong',
+        done_with_errors: 'Xong, có lá lỗi',
+        cancelled: 'Đã huỷ',
+    };
+
+    const batchProgress = (b) => {
+        const c = b.counts || {};
+        const total = b.total || 0;
+        const doneN = (c.rendered || 0) + (c.failed || 0) + (c.cancelled || 0);
+        return `<div class="ws-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${doneN}">
+                  <span style="width:${total ? Math.round((doneN / total) * 100) : 0}%"></span>
+                </div>
+                <p class="small" id="ws-batch-counts">
+                  Đã có PDF <b>${c.rendered || 0}</b>/${total}
+                  · đang xuất ${c.rendering || 0} · chờ ${(c.pending || 0) + (c.frozen || 0)}
+                  · lỗi ${c.failed || 0}${c.cancelled ? ` · đã huỷ ${c.cancelled}` : ''}
+                </p>`;
+    };
+
+    const batchItemsHtml = (b) =>
+        `<table class="ws-table ws-batch-items"><thead><tr>
+            <th class="num">#</th><th>Hộ</th><th>Trạng thái</th><th></th>
+         </tr></thead><tbody>
+         ${(b.items || [])
+             .map(
+                 (it) => `<tr>
+                   <td class="num">${it.idx + 1}</td>
+                   <td>${esc(it.label || it.code || '')}</td>
+                   <td><span class="chip chip-${it.status}">${STATUS_VI[it.status] || it.status}</span>
+                     ${it.error ? `<span class="small muted">${esc(it.error)}</span>` : ''}</td>
+                   <td>${it.status === 'rendered' ? `<button class="btn btn-sm btn-ghost" data-dl="${it.idx}" type="button">Tải PDF</button>` : ''}</td>
+                 </tr>`,
+             )
+             .join('')}
+         </tbody></table>`;
+
+    const openBatchSheet = () => {
+        const ids = [...state.selection];
+        if (!ids.length) return;
+        const tpl = activeTemplate();
+        const sheet = openSheet(
+            `<h2>Xuất PDF cho ${ids.length} hộ</h2>
+             <p class="small muted">Mỗi hộ một lá sớ theo mẫu đã chọn. Chỉ tạo file PDF trên máy chủ —
+                <b>chưa gửi máy in</b> vì cấu hình giấy và máy in chưa được xác minh.</p>
+             <div class="ws-batch-setup">
+               <label class="field"><span>Mẫu sớ</span>
+                 <select id="b-tpl">${state.templates
+                     .map(
+                         (t) =>
+                             `<option value="${esc(String(t.id))}" ${String(t.id) === String(state.templateId) ? 'selected' : ''}>${esc(t.name || t.id)} · ${esc(t.lang || '')}</option>`,
+                     )
+                     .join('')}</select></label>
+               <label class="field"><span>Khổ giấy</span>
+                 <select id="b-paper">${PAPER.map(
+                     (p) => `<option value="${p}" ${p === state.paper ? 'selected' : ''}>${esc(PAPER_LABEL[p] || p)}</option>`,
+                 ).join('')}</select></label>
+             </div>
+             <div class="dialog-actions">
+               <button class="btn" data-close="1" type="button">Đóng</button>
+               <button class="btn btn-primary" id="b-start" type="button">Bắt đầu xuất</button>
+             </div>
+             <div id="b-progress" hidden></div>`,
+        );
+        const box = sheet.querySelector('#b-progress');
+        let timer = null;
+        let batchId = null;
+
+        const stop = () => {
+            if (timer) clearInterval(timer);
+            timer = null;
+        };
+        const failText = (err) => `<p class="ws-error small">${esc(err?.message || 'Không tạo được lượt xuất')}</p>`;
+
+        const paint = (b) => {
+            const finished = ['done', 'done_with_errors', 'cancelled'].includes(b.status);
+            box.innerHTML = `
+                <div class="ws-batch-head">
+                  <span class="chip">${BATCH_VI[b.status] || b.status}</span>
+                  <span class="small muted">${esc(tpl && String(tpl.id) === String(b.templateId) ? tpl.name : '')} · ${esc(b.paper || '')}</span>
+                </div>
+                ${batchProgress(b)}
+                <div class="ws-batch-actions">
+                  ${
+                      b.status === 'running'
+                          ? '<button class="btn btn-sm" data-act="pause" type="button">Tạm dừng</button>'
+                          : b.status === 'paused'
+                            ? '<button class="btn btn-sm btn-primary" data-act="resume" type="button">Tiếp tục</button>'
+                            : ''
+                  }
+                  ${!finished ? '<button class="btn btn-sm btn-ghost" data-act="cancel" type="button">Huỷ phần còn lại</button>' : ''}
+                  ${(b.counts?.failed || 0) > 0 ? '<button class="btn btn-sm btn-ghost" data-act="retry" type="button">Thử lại lá lỗi</button>' : ''}
+                </div>
+                ${batchItemsHtml(b)}`;
+            if (finished) stop();
+        };
+
+        const poll = async () => {
+            if (!batchId || !sheet.isConnected) return stop();
+            try {
+                paint(await BATCH.get(batchId));
+            } catch (err) {
+                stop();
+                box.insertAdjacentHTML('beforeend', failText(err));
+            }
+        };
+
+        sheet.addEventListener('click', async (e) => {
+            if (e.target.closest('[data-close]')) {
+                stop();
+                sheet.close();
+                return;
+            }
+            const dl = e.target.closest('[data-dl]');
+            if (dl) {
+                const idx = Number(dl.dataset.dl);
+                try {
+                    const blob = await BATCH.itemPdf(batchId, idx);
+                    downloadBlob(blob, `so-${String(idx + 1).padStart(3, '0')}.pdf`);
+                } catch (err) {
+                    toast(`Không tải được PDF: ${err?.message || 'lỗi'}`, 'err');
+                }
+                return;
+            }
+            const act = e.target.closest('[data-act]');
+            if (act) {
+                try {
+                    paint(await BATCH.action(batchId, act.dataset.act));
+                } catch (err) {
+                    toast(err?.message || 'Không đổi được trạng thái', 'err');
+                }
+                return;
+            }
+            if (e.target.closest('#b-start')) {
+                const btn = sheet.querySelector('#b-start');
+                const templateId = Number(sheet.querySelector('#b-tpl').value);
+                const paper = sheet.querySelector('#b-paper').value;
+                await busy(btn, async () => {
+                    try {
+                        const created = await BATCH.create({ templateId, householdIds: ids, paper });
+                        batchId = created.id;
+                        box.hidden = false;
+                        box.innerHTML = `<p class="small muted">Đã tạo lượt xuất ${created.total} lá…</p>`;
+                        paint(await BATCH.get(batchId));
+                        stop();
+                        timer = setInterval(poll, 800);
+                    } catch (err) {
+                        box.hidden = false;
+                        box.innerHTML = failText(err);
+                    }
+                });
+            }
+        });
+        sheet.addEventListener('close', stop);
+    };
 
     const selectAllFiltered = async () => {
         const btn = $('#ws-selall');
@@ -894,6 +1063,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     });
     $('#ws-selall').addEventListener('click', selectAllFiltered);
     $('#ws-selview').addEventListener('click', viewSelection);
+    btnBulk.addEventListener('click', openBatchSheet);
     $('#ws-selclear').addEventListener('click', () => {
         state.selection.clear();
         state.anchorIndex = -1;

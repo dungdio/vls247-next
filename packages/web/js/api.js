@@ -290,6 +290,16 @@ export const print = {
     pdf: (id) => apiBlob(`/v1/print/jobs/${id}/pdf`),
 };
 
+/** Lượt xuất PDF hàng loạt (chỉ tốn CPU, không gửi máy in). */
+export const batches = {
+    create: (body) => api('/v1/print/batches', { method: 'POST', body }),
+    list: ({ limit = 20 } = {}) => api(`/v1/print/batches?limit=${limit}`),
+    get: (id) => api(`/v1/print/batches/${id}`),
+    action: (id, action) => api(`/v1/print/batches/${id}/${action}`, { method: 'POST', body: {} }),
+    remove: (id) => api(`/v1/print/batches/${id}`, { method: 'DELETE' }),
+    itemPdf: (id, idx) => apiBlob(`/v1/print/batches/${id}/items/${idx}/pdf`),
+};
+
 export const PAPERS = [
     ['A3s', 'A3s — 470×300 mm (khổ thường dùng)'],
     ['A2', 'A2 — 600×420 mm'],
