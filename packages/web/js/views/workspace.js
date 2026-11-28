@@ -1021,6 +1021,34 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 <input id="ws-cere-time" value="${esc(cere?.gioCung || '')}" placeholder="vd: 9h sáng" maxlength="40" autocomplete="off" />
               </label>
             </div>
+            <div class="ws-cere-row">
+              <label class="field">
+                <span>Nơi cúng</span>
+                <select id="ws-cere-noi">
+                  <option value="">— chưa chọn —</option>
+                  ${(state.dicts?.noiCung || [])
+                      .map(
+                          (d) =>
+                              `<option value="${esc(d.id)}"${String(cere?.noiCungId || '') === String(d.id) ? ' selected' : ''}>${esc(d.qn || d.nom || d.id)}</option>`
+                      )
+                      .join('')}
+                </select>
+              </label>
+              <label class="field">
+                <span>Ngạch sớ</span>
+                <select id="ws-cere-ngach">
+                  <option value="">— mặc định của mẫu —</option>
+                  ${(state.dicts?.ngachSo || [])
+                      .map(
+                          (d) =>
+                              `<option value="${esc(d.id)}"${
+                                  String((cere?.ngachSoIds || [])[0] || '') === String(d.id) ? ' selected' : ''
+                              }>${esc(d.qn || d.nom || d.id)}</option>`
+                      )
+                      .join('')}
+                </select>
+              </label>
+            </div>
           </div>
 
           <div class="ws-persons">
@@ -1154,6 +1182,28 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         };
         watchCeremony(cereDate, 'ngayCung');
         watchCeremony(cereTime, 'gioCung');
+
+        // nơi cúng / ngạch sớ: chọn từ từ điển, lưu chung đường ceremony
+        const cereNoi = midBody.querySelector('#ws-cere-noi');
+        cereNoi.addEventListener('change', () => {
+            const value = cereNoi.value || null;
+            const before = state.ceremony?.noiCungId || null;
+            if (String(value || '') === String(before || '')) {
+                setSave('Không đổi', 'ok');
+                return;
+            }
+            scheduleSave('cere:noiCungId', { kind: 'cere', body: { noiCungId: value }, before: { noiCungId: before } });
+        });
+        const cereNgach = midBody.querySelector('#ws-cere-ngach');
+        cereNgach.addEventListener('change', () => {
+            const value = cereNgach.value ? [cereNgach.value] : [];
+            const before = state.ceremony?.ngachSoIds || [];
+            if (value.join(',') === before.join(',')) {
+                setSave('Không đổi', 'ok');
+                return;
+            }
+            scheduleSave('cere:ngachSoIds', { kind: 'cere', body: { ngachSoIds: value }, before: { ngachSoIds: before } });
+        });
 
         // --- sửa tín chủ ---
         midBody.querySelectorAll('.ws-edit').forEach((el) => {
@@ -1664,6 +1714,19 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     } catch {
         state.genders = [];
     }
+
+    const loadDict = async (kind) => {
+        try {
+            const out = await DICT.list(kind);
+            return out.items || [];
+        } catch {
+            return [];
+        }
+    };
+    state.dicts = {
+        noiCung: await loadDict('NoiCung'),
+        ngachSo: await loadDict('NgachSo'),
+    };
 
     try {
         const out = await TPL.list({ limit: 60, q: 'Phúc Thọ' });
