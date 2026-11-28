@@ -530,6 +530,17 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-del:hover { color: var(--danger); border-color: var(--danger); }
 .ws-del:focus-visible { outline: 2px solid var(--seal); outline-offset: 1px; }
 .ws-delhh { margin-left: auto; }
+.ws-table-edit th.c-more, .ws-table-edit td.c-more { width: 24px; text-align: center; padding-left: 0; padding-right: 0; }
+.ws-more {
+    width: 22px; height: 22px; line-height: 1; padding: 0;
+    border: 1px solid transparent; border-radius: var(--r-1);
+    background: transparent; color: var(--muted); cursor: pointer;
+}
+.ws-more:hover { color: var(--ink); border-color: var(--line); background: var(--surface-2); }
+.ws-more:focus-visible { outline: 2px solid var(--seal); outline-offset: 1px; }
+.ws-person-form { display: grid; gap: var(--sp-3); }
+.field-inline { display: flex; align-items: center; gap: var(--sp-2); }
+.field-inline input[type="checkbox"] { width: 16px; height: 16px; }
 
 .ws-stage-head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);

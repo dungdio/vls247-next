@@ -340,6 +340,78 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
          </tbody></table>`;
 
     /**
+     * Chi tiết một tín chủ: các trường không vừa bảng (xưng hô, tuổi chước…).
+     * Lưu qua cùng đường autosave của workspace nên Ctrl+Z hoàn tác được.
+     */
+    const openPersonSheet = (personId) => {
+        const p = personOf(personId);
+        if (!p) return;
+        const genders = state.genders || [];
+        const xungHos = state.dicts?.xungHo || [];
+        const sheet = openSheet(
+            `<h2>${esc(nameOf(p) || 'Tín chủ')}</h2>
+             <p class="small muted">Sửa trực tiếp — lưu tự động, Ctrl+Z để hoàn tác.</p>
+             <div class="ws-person-form">
+               <label class="field"><span>Họ tên</span>
+                 <input id="p-name" value="${esc(nameOf(p))}" autocomplete="off" /></label>
+               <div class="ws-cere-row">
+                 <label class="field"><span>Năm sinh (tuổi âm)</span>
+                   <input id="p-year" inputmode="numeric" maxlength="4" value="${esc(displayValue(p, 'year'))}" /></label>
+                 <label class="field"><span>Tuổi chước</span>
+                   <input id="p-tuoi" inputmode="numeric" maxlength="3" value="${esc(String(p.tuoiChuoc ?? ''))}" /></label>
+               </div>
+               <label class="field"><span>Giới tính</span>
+                 <select id="p-gender">
+                   <option value="">— chưa chọn —</option>
+                   ${genders
+                       .map(
+                           (g) =>
+                               `<option value="${esc(g.id)}"${String(p.gioiTinhId || '') === String(g.id) ? ' selected' : ''}>${esc(g.qn || g.nom || g.id)}</option>`
+                       )
+                       .join('')}
+                 </select></label>
+               <label class="field"><span>Xưng hô trong sớ</span>
+                 <select id="p-xungho">
+                   <option value="">— mặc định theo giới tính —</option>
+                   ${xungHos
+                       .map(
+                           (g) =>
+                               `<option value="${esc(g.id)}"${String(p.xungHoId || '') === String(g.id) ? ' selected' : ''}>${esc(g.qn || g.nom || g.id)}</option>`
+                       )
+                       .join('')}
+                 </select></label>
+               <label class="field field-inline"><input type="checkbox" id="p-print"${p.printable !== false ? ' checked' : ''} />
+                 <span>Đưa tín chủ này vào sớ</span></label>
+             </div>
+             <div class="dialog-actions">
+               <button class="btn" type="button" data-close="1">Đóng</button>
+             </div>`,
+        );
+        sheet.addEventListener('click', (e) => {
+            if (e.target.closest('[data-close]')) sheet.close();
+        });
+        const wire = (sel, field, { numeric = false, bool = false, text = false } = {}) => {
+            const el = sheet.querySelector(sel);
+            const commit = () => {
+                let value = bool ? el.checked : text ? el.value.trim() : el.value;
+                if (numeric) value = String(value).replace(/\D+/g, '').slice(0, 4);
+                const before = bodyForPerson(p, field, displayValue(p, field));
+                const body = bodyForPerson(p, field, value);
+                if (JSON.stringify(before) === JSON.stringify(body)) return;
+                scheduleSave(`p:${p.id}:${field}`, { kind: 'person', id: p.id, before, body });
+            };
+            el.addEventListener(bool || sel === '#p-gender' || sel === '#p-xungho' ? 'change' : 'blur', commit);
+            if (!bool && sel !== '#p-gender' && sel !== '#p-xungho') el.addEventListener('change', commit);
+        };
+        wire('#p-name', 'fullName', { text: true });
+        wire('#p-year', 'year', { numeric: true });
+        wire('#p-tuoi', 'tuoiChuoc', { numeric: true });
+        wire('#p-gender', 'gioiTinhId');
+        wire('#p-xungho', 'xungHoId');
+        wire('#p-print', 'printable', { bool: true });
+    };
+
+    /**
      * Sửa chữ trên lá sớ của hộ đang xem (override theo hộ + mẫu).
      * Không sửa mẫu chung; PDF của hộ này tự dùng override khi xuất.
      */
@@ -847,6 +919,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         if (field === 'day') return { dob: { day: value, month: p.dob?.month || '00', year: p.dob?.year || '0000' } };
         if (field === 'month') return { dob: { day: p.dob?.day || '00', month: value, year: p.dob?.year || '0000' } };
         if (field === 'gioiTinhId') return { gioiTinhId: value || null };
+        if (field === 'xungHoId') return { xungHoId: value || null };
+        if (field === 'tuoiChuoc') return { tuoiChuoc: value === '' || value === null ? null : Number(value) };
         if (field === 'isHead') return { isHead: !!value };
         if (field === 'printable') return { printable: !!value };
         return { [field]: value };
@@ -859,11 +933,15 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
               ? (p.dob?.year && p.dob.year !== '0000' ? p.dob.year : '')
               : field === 'gioiTinhId'
                 ? p.gioiTinhId || ''
-                : field === 'isHead'
-                  ? !!p.isHead
-                  : field === 'printable'
-                    ? p.printable !== false
-                    : '';
+                : field === 'xungHoId'
+                  ? p.xungHoId || ''
+                  : field === 'tuoiChuoc'
+                    ? p.tuoiChuoc ?? ''
+                    : field === 'isHead'
+                      ? !!p.isHead
+                      : field === 'printable'
+                        ? p.printable !== false
+                        : '';
 
     const applyPatch = async (id, body) => {
         const p = personOf(id);
@@ -878,6 +956,10 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 p.dob = { ...p.dob, ...(out?.dob || body.dob) };
             } else if (k === 'gioiTinhId') {
                 p.gioiTinhId = body.gioiTinhId;
+            } else if (k === 'xungHoId') {
+                p.xungHoId = body.xungHoId;
+            } else if (k === 'tuoiChuoc') {
+                p.tuoiChuoc = body.tuoiChuoc;
             } else if (k === 'isHead') {
                 p.isHead = !!body.isHead;
             } else if (k === 'printable') {
@@ -1064,6 +1146,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                           <th class="c-year">Năm sinh</th>
                           <th class="c-gender">Giới tính</th>
                           <th class="c-print" title="Đưa vào sớ">In</th>
+                          <th class="c-more"></th>
                           <th class="c-del"></th>
                         </tr></thead>
                         <tbody>
@@ -1091,6 +1174,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                                 </select></td>
                                 <td class="c-print"><input type="checkbox" class="ws-edit" data-field="printable"
                                      data-id="${p.id}" ${p.printable !== false ? 'checked' : ''} aria-label="In trong sớ" /></td>
+                                <td class="c-more"><button class="ws-more" type="button" data-id="${p.id}"
+                                     title="Chi tiết: xưng hô, tuổi chước…" aria-label="Chi tiết tín chủ">⋯</button></td>
                                 <td class="c-del"><button class="ws-del" type="button" data-id="${p.id}"
                                      data-rev="${p.rev ?? 0}" title="Xoá tín chủ này" aria-label="Xoá tín chủ">×</button></td>
                               </tr>`,
@@ -1288,6 +1373,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         });
 
         // gắn trên TỪNG nút (nút được tạo lại mỗi lần paintMid) — listener trên midBody sẽ bị nhân bản
+        for (const btn of midBody.querySelectorAll('.ws-more')) {
+            btn.addEventListener('click', () => openPersonSheet(btn.dataset.id));
+        }
         for (const btn of midBody.querySelectorAll('.ws-del')) {
             btn.addEventListener('click', async () => {
                 const person = state.persons.find((p) => String(p.id) === btn.dataset.id);
@@ -1726,6 +1814,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     state.dicts = {
         noiCung: await loadDict('NoiCung'),
         ngachSo: await loadDict('NgachSo'),
+        xungHo: await loadDict('XungHo'),
     };
 
     try {
