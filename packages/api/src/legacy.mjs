@@ -466,10 +466,16 @@ export const createLegacyRepo = (db) => {
         const now = new Date();
         const current = await thongtincungs.findOne({ hoGiaDinh: hid, active: { $ne: false } });
         const base = { latestModified: now };
+        let unset = null;
         if (body.ngayCung !== undefined) {
-            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(body.ngayCung));
-            if (!m) return { status: 400, code: 'VALIDATION', message: 'ngayCung phải có dạng yyyy-mm-dd' };
-            base.ngayCungAL = { y: m[1], m: m[2], d: m[3] };
+            // Cho phép xoá ngày ('' = chưa biết ngày cúng) để hoàn tác về trạng thái trống.
+            if (str(body.ngayCung) === '') {
+                unset = { ngayCungAL: 1 };
+            } else {
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(body.ngayCung));
+                if (!m) return { status: 400, code: 'VALIDATION', message: 'ngayCung phải có dạng yyyy-mm-dd' };
+                base.ngayCungAL = { y: m[1], m: m[2], d: m[3] };
+            }
         }
         if (body.gioCung !== undefined) base.gioCung = str(body.gioCung);
         if (body.noiCungId !== undefined) base.noiCung = oid(body.noiCungId);
@@ -495,9 +501,11 @@ export const createLegacyRepo = (db) => {
         }
 
         const rev = body.rev === undefined ? Number(current.rev) || 0 : body.rev;
+        const update = { $set: { ...base, rev: Number(rev) + 1 } };
+        if (unset) update.$unset = unset;
         const r = await thongtincungs.findOneAndUpdate(
             { _id: current._id, hoGiaDinh: hid, ...revFilter(rev) },
-            { $set: { ...base, rev: Number(rev) + 1 } },
+            update,
             { returnOriginal: false },
         );
         if (!r.value) {

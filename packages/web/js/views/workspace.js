@@ -54,10 +54,13 @@ const fmtDob = (dob) => {
     return d && m ? `${d}/${m}/${y}` : String(y);
 };
 
-const fmtDate = (iso) => {
+const fmtDate = (iso, withTime = false) => {
     if (!iso) return '—';
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('vi-VN');
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return withTime
+        ? d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleDateString('vi-VN');
 };
 
 export async function mountWorkspace({ params, main, setTitle, setActions }) {
@@ -139,6 +142,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             <span class="small muted">Chọn một hộ ở danh sách bên trái để bắt đầu.</span>
           </div>
           <div class="ws-stage-actions">
+            <button class="btn btn-sm btn-ghost" id="ws-history" title="Các lượt xuất PDF đã tạo">Lịch sử xuất…</button>
             <button class="btn btn-sm btn-ghost" id="ws-edit" disabled
                     title="Sửa chữ trên lá sớ của hộ này — không đổi mẫu chung">Sửa chữ trên sớ…</button>
             <button class="btn btn-sm btn-ghost" id="ws-reload" title="Render lại bản sớ" hidden>Render lại</button>
@@ -628,6 +632,183 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         sheet.addEventListener('close', stop);
     };
 
+    /**
+     * Lịch sử các lượt xuất PDF: xem lại, tải lá đã có, tiếp tục lượt đang dừng, xoá lượt.
+     * Chỉ đọc dữ liệu đã tạo — không tạo lượt mới, không gửi máy in.
+     */
+    const openHistorySheet = () => {
+        const sheet = openSheet(
+            `<h2>Lịch sử xuất PDF</h2>
+             <p class="small muted">Mỗi lượt là một lần xuất PDF cho nhóm hộ đã chọn. Tải lại file đã có
+                mà không phải xuất lại; lượt đang chạy có thể tạm dừng/tiếp tục.</p>
+             <div id="h-list">${skeleton(4)}</div>
+             <div id="h-detail" hidden></div>
+             <div class="dialog-actions">
+               <button class="btn" data-close="1" type="button">Đóng</button>
+             </div>`,
+        );
+        const listBox = sheet.querySelector('#h-list');
+        const detail = sheet.querySelector('#h-detail');
+        let timer = null;
+        let openId = null;
+
+        const stop = () => {
+            if (timer) clearInterval(timer);
+            timer = null;
+        };
+        const tplName = (id) => {
+            const t = state.templates.find((x) => String(x.id) === String(id));
+            return t ? t.name || String(id) : `mẫu ${id}`;
+        };
+        const when = (iso) => (iso ? fmtDate(iso, true) : '');
+        const countsText = (b) => {
+            const c = b.counts || {};
+            return `PDF ${c.rendered || 0}/${b.total || 0}${c.failed ? ` · lỗi ${c.failed}` : ''}${
+                c.cancelled ? ` · huỷ ${c.cancelled}` : ''
+            }`;
+        };
+
+        const paintList = (batches) => {
+            if (!batches.length) {
+                listBox.innerHTML = `<p class="small muted">Chưa có lượt xuất nào. Chọn hộ rồi bấm
+                    “Xuất PDF hàng loạt…” để tạo lượt đầu tiên.</p>`;
+                return;
+            }
+            listBox.innerHTML = `<table class="ws-table ws-hist"><thead><tr>
+                <th>Thời gian</th><th>Mẫu</th><th>Tiến độ</th><th>Trạng thái</th><th></th>
+              </tr></thead><tbody>
+              ${batches
+                  .map(
+                      (b) => `<tr data-bid="${esc(b.id)}">
+                        <td class="small">${esc(when(b.createdAt))}</td>
+                        <td class="small">${esc(tplName(b.templateName || b.templateId))}<br>
+                            <span class="muted">${esc(PAPER_LABEL[b.paper] || b.paper || '')}</span></td>
+                        <td class="small">${esc(countsText(b))}</td>
+                        <td><span class="chip chip-${b.status === 'done' ? 'rendered' : b.status === 'done_with_errors' ? 'failed' : b.status === 'cancelled' ? 'cancelled' : 'pending'}">${esc(BATCH_VI[b.status] || b.status)}</span></td>
+                        <td class="ws-hist-acts">
+                          <button class="btn btn-sm btn-ghost" data-open="${esc(b.id)}" type="button">Mở</button>
+                          <button class="btn btn-sm btn-ghost" data-del="${esc(b.id)}" type="button"
+                                  title="Xoá lượt và các file PDF của lượt này">Xoá</button>
+                        </td>
+                      </tr>`,
+                  )
+                  .join('')}
+              </tbody></table>`;
+        };
+
+        const paintDetail = (b) => {
+            openId = b.id;
+            detail.hidden = false;
+            const running = ['running', 'paused'].includes(b.status);
+            detail.innerHTML = `
+                <h3 class="ws-hist-title">${esc(tplName(b.templateName || b.templateId))} ·
+                    ${esc(PAPER_LABEL[b.paper] || b.paper || '')}</h3>
+                <div class="ws-batch-head">
+                  <span class="chip">${esc(BATCH_VI[b.status] || b.status)}</span>
+                  <span class="small muted">Tạo lúc ${esc(when(b.createdAt))}</span>
+                </div>
+                ${batchProgress(b)}
+                <div class="ws-batch-actions">
+                  ${b.status === 'running' ? '<button class="btn btn-sm" data-act="pause" type="button">Tạm dừng</button>' : ''}
+                  ${b.status === 'paused' ? '<button class="btn btn-sm btn-primary" data-act="resume" type="button">Tiếp tục</button>' : ''}
+                  ${running ? '<button class="btn btn-sm btn-ghost" data-act="cancel" type="button">Huỷ phần còn lại</button>' : ''}
+                  ${(b.counts?.failed || 0) > 0 ? '<button class="btn btn-sm btn-ghost" data-act="retry" type="button">Thử lại lá lỗi</button>' : ''}
+                  <button class="btn btn-sm btn-ghost" data-close-detail="1" type="button">Đóng chi tiết</button>
+                </div>
+                ${batchItemsHtml(b)}`;
+            stop();
+            if (b.status === 'running') timer = setInterval(() => pollDetail(b.id), 1000);
+        };
+
+        const pollDetail = async (id) => {
+            if (!sheet.isConnected || !detail.isConnected) return stop();
+            try {
+                paintDetail(await BATCH.get(id));
+            } catch (err) {
+                stop();
+                toast(err?.message || 'Không đọc được lượt xuất', 'err');
+            }
+        };
+
+        const loadList = async () => {
+            try {
+                const res = await BATCH.list({ limit: 30 });
+                paintList(res.items || []);
+            } catch (err) {
+                listBox.innerHTML = `<p class="ws-error small">${esc(err?.message || 'Không tải được lịch sử')}</p>`;
+            }
+        };
+
+        sheet.addEventListener('click', async (e) => {
+            if (e.target.closest('[data-close]')) {
+                stop();
+                sheet.close();
+                return;
+            }
+            if (e.target.closest('[data-close-detail]')) {
+                stop();
+                detail.hidden = true;
+                detail.innerHTML = '';
+                openId = null;
+                return;
+            }
+            const open = e.target.closest('[data-open]');
+            if (open) {
+                await busy(open, async () => {
+                    try {
+                        paintDetail(await BATCH.get(open.dataset.open));
+                    } catch (err) {
+                        toast(err?.message || 'Không mở được lượt xuất', 'err');
+                    }
+                });
+                return;
+            }
+            const del = e.target.closest('[data-del]');
+            if (del) {
+                const id = del.dataset.del;
+                if (!window.confirm('Xoá lượt xuất này cùng các file PDF đã tạo?')) return;
+                await busy(del, async () => {
+                    try {
+                        await BATCH.remove(id);
+                        if (openId === id) {
+                            stop();
+                            detail.hidden = true;
+                            detail.innerHTML = '';
+                            openId = null;
+                        }
+                        await loadList();
+                        toast('Đã xoá lượt xuất', 'ok');
+                    } catch (err) {
+                        toast(err?.message || 'Không xoá được lượt xuất', 'err');
+                    }
+                });
+                return;
+            }
+            const dl = e.target.closest('[data-dl]');
+            if (dl && openId) {
+                const idx = Number(dl.dataset.dl);
+                try {
+                    const blob = await BATCH.itemPdf(openId, idx);
+                    downloadBlob(blob, `so-${String(idx + 1).padStart(3, '0')}.pdf`);
+                } catch (err) {
+                    toast(`Không tải được PDF: ${err?.message || 'lỗi'}`, 'err');
+                }
+                return;
+            }
+            const act = e.target.closest('[data-act]');
+            if (act && openId) {
+                try {
+                    paintDetail(await BATCH.action(openId, act.dataset.act));
+                    await loadList();
+                } catch (err) {
+                    toast(err?.message || 'Không đổi được trạng thái', 'err');
+                }
+            }
+        });
+        sheet.addEventListener('close', stop);
+        loadList();
+    };
+
     const selectAllFiltered = async () => {
         const btn = $('#ws-selall');
         btn.disabled = true;
@@ -722,6 +903,11 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                     state.hh = { ...state.hh, ...out };
                     saveState.undo.push({ kind: 'hh', before: job.before, after: job.body });
                     saveState.redo.length = 0;
+                } else if (job.kind === 'cere') {
+                    const out = await HH.saveCeremony(state.hhId, { ...job.body, rev: state.ceremony?.rev || 0 });
+                    state.ceremony = out;
+                    saveState.undo.push({ kind: 'cere', before: job.before, after: job.body });
+                    saveState.redo.length = 0;
                 }
             } catch (err) {
                 failed++;
@@ -761,7 +947,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const prev = entry.before;
         try {
             if (entry.kind === 'person') await applyPatch(entry.id, prev);
-            else {
+            else if (entry.kind === 'cere') {
+                state.ceremony = await HH.saveCeremony(state.hhId, { ...prev, rev: state.ceremony?.rev || 0 });
+            } else {
                 const out = await HH.update(state.hhId, prev);
                 state.hh = { ...state.hh, ...out };
             }
@@ -779,7 +967,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         if (!entry) return;
         try {
             if (entry.kind === 'person') await applyPatch(entry.id, entry.after);
-            else {
+            else if (entry.kind === 'cere') {
+                state.ceremony = await HH.saveCeremony(state.hhId, { ...entry.after, rev: state.ceremony?.rev || 0 });
+            } else {
                 const out = await HH.update(state.hhId, entry.after);
                 state.hh = { ...state.hh, ...out };
             }
@@ -818,9 +1008,16 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
               <span>Địa chỉ</span>
               <input id="ws-hh-addr" value="${esc(addrText || h.address || '')}" autocomplete="off" />
             </label>
-            <dl class="ws-kv">
-              <dt>Ngày cúng</dt><dd>${esc(fmtDate(cere?.ngayCung))}${cere?.gioCung ? ' · ' + esc(cere.gioCung) : ''}</dd>
-            </dl>
+            <div class="ws-cere-row">
+              <label class="field">
+                <span>Ngày cúng</span>
+                <input id="ws-cere-date" type="date" value="${esc(cere?.ngayCung || '')}" />
+              </label>
+              <label class="field">
+                <span>Giờ cúng</span>
+                <input id="ws-cere-time" value="${esc(cere?.gioCung || '')}" placeholder="vd: 9h sáng" maxlength="40" autocomplete="off" />
+              </label>
+            </div>
           </div>
 
           <div class="ws-persons">
@@ -920,6 +1117,37 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         };
         watchHousehold(hhName, 'name');
         watchHousehold(hhAddr, 'address');
+
+        // --- sửa ngày/giờ cúng: sớ đổi theo ngày âm nên render lại ngay sau khi lưu ---
+        const cereDate = midBody.querySelector('#ws-cere-date');
+        const cereTime = midBody.querySelector('#ws-cere-time');
+        const watchCeremony = (el, field) => {
+            let timer = null;
+            el.addEventListener('input', () => {
+                clearTimeout(timer);
+                const value = el.value;
+                const before = { [field]: state.ceremony?.[field] || '' };
+                setSave('Chưa lưu…', 'dirty');
+                timer = setTimeout(() => {
+                    if (String(value) === String(before[field])) {
+                        setSave('Không đổi', 'ok');
+                        return;
+                    }
+                    scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before });
+                }, 400);
+            });
+            el.addEventListener('change', () => {
+                clearTimeout(timer);
+                const value = el.value;
+                if (String(value) === String(state.ceremony?.[field] || '')) {
+                    setSave('Không đổi', 'ok');
+                    return;
+                }
+                scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before: { [field]: state.ceremony?.[field] || '' } });
+            });
+        };
+        watchCeremony(cereDate, 'ngayCung');
+        watchCeremony(cereTime, 'gioCung');
 
         // --- sửa tín chủ ---
         midBody.querySelectorAll('.ws-edit').forEach((el) => {
@@ -1253,6 +1481,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     qInput.addEventListener('input', debounce(() => loadList(qInput.value.trim()), 300));
     btnReload.addEventListener('click', () => renderPreview({ force: true }));
     btnPdf.addEventListener('click', exportPdf);
+    $('#ws-history').addEventListener('click', openHistorySheet);
     btnEdit.addEventListener('click', openCellsSheet);
 
     /* ---------- bề rộng phần chi tiết hộ ---------- */

@@ -582,6 +582,11 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: var(--sp-2) 0; }
 .ws-bar > span { display: block; height: 100%; background: var(--seal); transition: width 240ms ease; }
 .ws-batch-items { max-height: 42vh; display: block; overflow: auto; }
+.ws-hist { display: block; max-height: 40vh; overflow: auto; }
+.ws-hist tr[data-bid] { cursor: default; }
+.ws-hist-acts { white-space: nowrap; text-align: right; }
+.ws-hist-title { margin: var(--sp-4) 0 var(--sp-1); font-size: 1rem; }
+.ws-cere-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 .chip-pending, .chip-frozen { background: var(--surface-2); }
 .chip-rendering { background: var(--seal-soft); }
 .chip-rendered { background: #e6f4ea; color: #1e6b34; }
