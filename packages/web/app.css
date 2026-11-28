@@ -521,6 +521,15 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
     width: 15px; height: 15px; accent-color: var(--seal); padding: 0;
 }
 .ws-table-edit tr:has(input[type="radio"]:checked) .ws-edit-name { font-weight: 600; }
+.ws-table-edit th.c-del, .ws-table-edit td.c-del { width: 28px; text-align: center; padding-left: 0; padding-right: 0; }
+.ws-del {
+    width: 22px; height: 22px; line-height: 1; padding: 0;
+    border: 1px solid var(--line); border-radius: var(--r-1);
+    background: transparent; color: var(--muted); cursor: pointer;
+}
+.ws-del:hover { color: var(--danger); border-color: var(--danger); }
+.ws-del:focus-visible { outline: 2px solid var(--seal); outline-offset: 1px; }
+.ws-delhh { margin-left: auto; }
 
 .ws-stage-head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);

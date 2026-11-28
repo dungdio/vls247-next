@@ -116,6 +116,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
               <span>Có tín chủ</span>
             </label>
             <div class="ws-count small muted" id="ws-count">Đang tải…</div>
+            <button class="btn btn-sm btn-ghost" id="ws-newhh" type="button" title="Tạo hộ mới">+ Hộ mới</button>
           </div>
         </div>
         <div class="ws-selbar" id="ws-selbar" hidden>
@@ -1003,6 +1004,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             <div class="ws-save-row">
               <span class="ws-save" id="ws-save"></span>
               <span class="small muted ws-undo-hint">Ctrl+Z hoàn tác · Ctrl+Shift+Z làm lại</span>
+              <button class="btn btn-sm btn-ghost ws-delhh" id="ws-delhh" type="button"
+                      title="Xoá hộ này khỏi danh sách (không xoá dữ liệu gốc)">Xoá hộ</button>
             </div>
             <label class="field">
               <span>Địa chỉ</span>
@@ -1033,6 +1036,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                           <th class="c-year">Năm sinh</th>
                           <th class="c-gender">Giới tính</th>
                           <th class="c-print" title="Đưa vào sớ">In</th>
+                          <th class="c-del"></th>
                         </tr></thead>
                         <tbody>
                         ${state.persons
@@ -1059,6 +1063,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                                 </select></td>
                                 <td class="c-print"><input type="checkbox" class="ws-edit" data-field="printable"
                                      data-id="${p.id}" ${p.printable !== false ? 'checked' : ''} aria-label="In trong sớ" /></td>
+                                <td class="c-del"><button class="ws-del" type="button" data-id="${p.id}"
+                                     data-rev="${p.rev ?? 0}" title="Xoá tín chủ này" aria-label="Xoá tín chủ">×</button></td>
                               </tr>`,
                             )
                             .join('')}
@@ -1200,6 +1206,59 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             }
         });
 
+        midBody.querySelector('#ws-delhh').addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            const name = state.hh?.name || 'hộ này';
+            if (!window.confirm(`Xoá ${name} khỏi danh sách? Dữ liệu được giữ (xoá mềm), có thể khôi phục trong DB.`)) {
+                return;
+            }
+            btn.disabled = true;
+            try {
+                await HH.remove(state.hhId);
+                state.hhId = null;
+                state.hh = null;
+                state.persons = [];
+                state.addresses = [];
+                state.ceremony = null;
+                history.replaceState(null, '', '#/w');
+                paintMid();
+                paintStageInfo();
+                const frame = root.querySelector('#ws-iframe');
+                if (frame) frame.removeAttribute('srcdoc');
+                btnPdf.disabled = true;
+                btnEdit.disabled = true;
+                btnReload.hidden = true;
+                setStatus('Chọn một hộ để xem sớ.');
+                toast('Đã xoá hộ khỏi danh sách');
+                await loadList(qInput.value.trim());
+            } catch (err) {
+                toast(`Không xoá được hộ: ${err?.message || 'lỗi'}`, 'err');
+                btn.disabled = false;
+            }
+        });
+
+        // gắn trên TỪNG nút (nút được tạo lại mỗi lần paintMid) — listener trên midBody sẽ bị nhân bản
+        for (const btn of midBody.querySelectorAll('.ws-del')) {
+            btn.addEventListener('click', async () => {
+                const person = state.persons.find((p) => String(p.id) === btn.dataset.id);
+                const label = person ? nameOf(person) : 'tín chủ này';
+                if (!window.confirm(`Xoá ${label} khỏi hộ?`)) return;
+                btn.disabled = true;
+                try {
+                    await PERSONS.remove(btn.dataset.id, { rev: Number(btn.dataset.rev) || 0 });
+                    const out = await HH.persons(state.hhId);
+                    state.persons = out.items || [];
+                    paintMid();
+                    toast('Đã xoá tín chủ');
+                    schedulePreviewRefresh();
+                } catch (err) {
+                    toast(`Không xoá được tín chủ: ${err?.message || 'lỗi'}`, 'err');
+                    btn.disabled = false;
+                    if (err?.status === 409) await loadHousehold(state.hhId);
+                }
+            });
+        }
+
         midBody.querySelector('#ws-tpl').addEventListener('change', (e) => {
             state.templateId = e.target.value;
             store.set(K_TEMPLATE, state.templateId);
@@ -1316,6 +1375,16 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     const renderPreview = async ({ force = false, seq = state.seq } = {}) => {
         const tpl = activeTemplate();
         if (!state.hh || !tpl) return;
+        // hộ chưa có tín chủ thì engine không dựng được sớ — báo hướng dẫn thay vì gọi API rồi lỗi 422
+        if (!state.persons.length) {
+            const frame = root.querySelector('#ws-iframe');
+            if (frame) frame.removeAttribute('srcdoc');
+            btnPdf.disabled = true;
+            btnEdit.disabled = true;
+            btnReload.hidden = true;
+            setStatus('Hộ chưa có tín chủ — thêm tín chủ để dựng sớ.');
+            return;
+        }
         if (state.previewAbort) state.previewAbort.abort();
         state.previewAbort = new AbortController();
         const signal = state.previewAbort.signal;
@@ -1470,6 +1539,34 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         loadList(qInput.value.trim());
     });
     $('#ws-selall').addEventListener('click', selectAllFiltered);
+    $('#ws-newhh').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const name = window.prompt('Tên hộ mới:', 'Hộ mới');
+        if (name === null) return;
+        const clean = name.trim();
+        if (!clean) {
+            toast('Cần nhập tên hộ');
+            return;
+        }
+        btn.disabled = true;
+        try {
+            const created = await HH.create({ name: clean });
+            // hộ mới chưa có tín chủ nên bị chip "Có tín chủ" ẩn đi — tắt chip để thấy hộ vừa tạo
+            if (state.hasPersons) {
+                state.hasPersons = false;
+                store.set(K_HASP, '0');
+                const chip = $('#ws-hasp');
+                if (chip) chip.checked = false;
+            }
+            await loadList(qInput.value.trim());
+            selectHousehold(created.id);
+            toast('Đã tạo hộ');
+        } catch (err) {
+            toast(`Không tạo được hộ: ${err.message || err}`);
+        } finally {
+            btn.disabled = false;
+        }
+    });
     $('#ws-selview').addEventListener('click', viewSelection);
     btnBulk.addEventListener('click', openBatchSheet);
     $('#ws-selclear').addEventListener('click', () => {

@@ -6,7 +6,7 @@
  * Offline: mở được khung ứng dụng và báo "mất mạng", không giả vờ có dữ liệu.
  */
 
-const VERSION = 'vls-shell-v8';
+const VERSION = 'vls-shell-v9';
 const SHELL = [
     '/',
     '/w/app.css',

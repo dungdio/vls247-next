@@ -191,6 +191,8 @@ export const households = {
     },
     get: (id, opts = {}) => api(`/v1/households/${id}`, opts),
     create: (body) => api('/v1/households', { method: 'POST', body }),
+    remove: (id) => api(`/v1/households/${id}`, { method: 'DELETE' }),
+    create: (body) => api('/v1/households', { method: 'POST', body }),
     update: (id, body) => api(`/v1/households/${id}`, { method: 'PATCH', body }),
     remove: (id) => api(`/v1/households/${id}`, { method: 'DELETE' }),
     persons: (id, { astro = false, signal } = {}) =>
