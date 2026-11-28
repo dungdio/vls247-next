@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Service worker: chỉ cache APP SHELL.
  *
  * Tuyệt đối KHÔNG cache /v1/* — response ở đó chứa dữ liệu hộ/tín chủ của một mã thầy;
@@ -6,7 +6,7 @@
  * Offline: mở được khung ứng dụng và báo "mất mạng", không giả vờ có dữ liệu.
  */
 
-const VERSION = 'vls-shell-v5';
+const VERSION = 'vls-shell-v6';
 const SHELL = [
     '/',
     '/w/app.css',

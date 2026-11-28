@@ -139,6 +139,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             <span class="small muted">Chọn một hộ ở danh sách bên trái để bắt đầu.</span>
           </div>
           <div class="ws-stage-actions">
+            <button class="btn btn-sm btn-ghost" id="ws-edit" disabled
+                    title="Sửa chữ trên lá sớ của hộ này — không đổi mẫu chung">Sửa chữ trên sớ…</button>
             <button class="btn btn-sm btn-ghost" id="ws-reload" title="Render lại bản sớ" hidden>Render lại</button>
             <button class="btn btn-sm btn-primary" id="ws-pdf" disabled>Xuất PDF</button>
           </div>
@@ -161,6 +163,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     const statusEl = $('#ws-status');
     const stageInfo = $('#ws-stage-info');
     const btnPdf = $('#ws-pdf');
+    const btnEdit = $('#ws-edit');
     const btnReload = $('#ws-reload');
     const qInput = $('#ws-q');
 
@@ -330,6 +333,181 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
              )
              .join('')}
          </tbody></table>`;
+
+    /**
+     * Sửa chữ trên lá sớ của hộ đang xem (override theo hộ + mẫu).
+     * Không sửa mẫu chung; PDF của hộ này tự dùng override khi xuất.
+     */
+    const openCellsSheet = () => {
+        const tpl = activeTemplate();
+        if (!tpl || !state.hh) return;
+        const hhId = state.hhId;
+        const templateId = Number(tpl.id);
+        const lang = activeLang();
+
+        const sheet = openSheet(
+            `<h2>Sửa chữ trên sớ</h2>
+             <p class="small muted">Chỉ đổi lá sớ của <b>${esc(state.hh.name || '(hộ chưa đặt tên)')}</b>
+                với mẫu <b>${esc(tpl.name || tpl.id)}</b> và ngôn ngữ <b>${esc(LANG_LABEL[lang] || lang)}</b> —
+                không đổi mẫu dùng chung cho mọi hộ.</p>
+             <div class="ws-cells-tools">
+               <input class="input" id="c-q" placeholder="Tìm chữ cần sửa…" autocomplete="off" aria-label="Tìm chữ">
+               <span class="small muted" id="c-info">Đang tải ô chữ…</span>
+             </div>
+             <div class="ws-cells" id="c-list">${skeleton(6)}</div>
+             <div class="dialog-actions">
+               <button class="btn" type="button" data-close="1">Đóng</button>
+               <button class="btn btn-ghost" type="button" id="c-reset" disabled>Bỏ mọi sửa đổi</button>
+               <button class="btn btn-primary" type="button" id="c-save" disabled>Lưu &amp; xem lại sớ</button>
+             </div>`,
+        );
+        sheet.addEventListener('click', (e) => {
+            if (e.target.closest('[data-close]')) sheet.close();
+        });
+
+        const listBox = sheet.querySelector('#c-list');
+        const info = sheet.querySelector('#c-info');
+        const btnSave = sheet.querySelector('#c-save');
+        const btnReset = sheet.querySelector('#c-reset');
+        const qBox = sheet.querySelector('#c-q');
+
+        let base = {};      // override đang có trên server: {cellId: cfg}
+        let draft = {};     // bản đang sửa
+        let rev = 0;
+        let editable = false;
+        let rows = [];
+        let seq = 0;
+        let timer = null;
+
+        const hasChanges = () => JSON.stringify(draft) !== JSON.stringify(base);
+        const paintBar = () => {
+            btnSave.disabled = !editable || !hasChanges();
+            btnReset.disabled = !editable || !Object.keys(draft).length;
+        };
+
+        const entryFor = (idx, patch) => {
+            const cur = draft[idx] || {};
+            const after = { ...(cur.content?.update?.after || {}) };
+            if (patch.qn !== undefined) after.qn = patch.qn;
+            if (patch.nom !== undefined) after.nom = patch.nom;
+            return { ...cur, content: { ...(cur.content || {}), update: { ...(cur.content?.update || {}), after } } };
+        };
+
+        const rowsByVal = new Map();
+        const paintRows = () => {
+            rowsByVal.clear();
+            if (!rows.length) {
+                listBox.innerHTML = `<p class="small muted">${esc(
+                    qBox.value ? 'Không có ô chữ nào khớp từ khoá.' : 'Mẫu này không có ô chữ sửa được.',
+                )}</p>`;
+                paintBar();
+                return;
+            }
+            listBox.innerHTML = rows
+                .map((c) => {
+                    const after = draft[c.id]?.content?.update?.after || {};
+                    const qn = after.qn !== undefined ? after.qn : c.qn || '';
+                    const nom = after.nom !== undefined ? after.nom : c.nom || '';
+                    rowsByVal.set(String(c.id), { qn, nom });
+                    return `<div class="ws-cell${draft[c.id] ? ' is-edited' : ''}" data-idx="${c.id}">
+                              <span class="ws-cell-num">${c.id}</span>
+                              <input class="input ws-cell-qn" data-face="qn" value="${esc(qn)}"
+                                     placeholder="Quốc ngữ" aria-label="Quốc ngữ ô ${c.id}">
+                              <input class="input ws-cell-nom" data-face="nom" value="${esc(nom)}"
+                                     placeholder="Nôm" aria-label="Nôm ô ${c.id}">
+                            </div>`;
+                })
+                .join('');
+            paintBar();
+        };
+
+        const load = async (q = '') => {
+            const mySeq = ++seq;
+            listBox.innerHTML = skeleton(6);
+            try {
+                const [insp, ov] = await Promise.all([
+                    HH.cells(hhId, templateId, { lang, q }),
+                    mySeq === 1 ? HH.override(hhId, templateId) : Promise.resolve(null),
+                ]);
+                if (mySeq !== seq || !sheet.isConnected) return;
+                if (ov) {
+                    base = ov.cells || {};
+                    draft = JSON.parse(JSON.stringify(base));
+                    rev = ov.rev || 0;
+                }
+                const w = (insp.worships || []).find((x) => x.lang === lang) || (insp.worships || [])[0];
+                editable = !!w?.editable;
+                rows = (w?.cells || []).filter((c) => !c.static);
+                info.textContent = editable
+                    ? `${rows.length} ô sửa được${w.total > rows.length ? ` · ${w.total} ô có chữ` : ''}${
+                          Object.keys(draft).length ? ` · đang sửa ${Object.keys(draft).length} ô` : ''
+                      }`
+                    : 'Mẫu này là bản hiện đại — không sửa chữ trực tiếp được.';
+                if (!editable) btnSave.disabled = btnReset.disabled = true;
+                paintRows();
+            } catch (err) {
+                if (mySeq !== seq || !sheet.isConnected) return;
+                listBox.innerHTML = errorBox(err?.message || 'Không tải được ô chữ');
+                info.textContent = '';
+            }
+        };
+
+        listBox.addEventListener('input', (e) => {
+            const cell = e.target.closest('.ws-cell');
+            const face = e.target.dataset.face;
+            if (!cell || !face) return;
+            const idx = cell.dataset.idx;
+            const value = e.target.value;
+            const orig = rowsByVal.get(String(idx)) || { qn: '', nom: '' };
+            const patch = face === 'qn' ? { qn: value, nom: orig.nom } : { nom: value, qn: orig.qn };
+            const unchanged = patch.qn === orig.qn && patch.nom === orig.nom && !base[idx];
+            if (unchanged) delete draft[idx];
+            else draft[idx] = entryFor(idx, patch);
+            cell.classList.toggle('is-edited', !!draft[idx]);
+            paintBar();
+        });
+
+        qBox.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => load(qBox.value.trim()), 300);
+        });
+
+        btnSave.addEventListener('click', () =>
+            busy(btnSave, async () => {
+                try {
+                    const out = await HH.saveOverride(hhId, templateId, { cells: draft, rev });
+                    rev = out?.rev ?? rev + 1;
+                    base = JSON.parse(JSON.stringify(draft));
+                    toast('Đã lưu chữ sửa cho hộ này');
+                    sheet.close();
+                    renderPreview({ force: true });
+                } catch (err) {
+                    if (err?.status === 409 || /CONFLICT/i.test(err?.message || '')) {
+                        toast('Bản sửa đã bị thay đổi ở nơi khác — tải lại', 'err');
+                        seq = 0;
+                        await load(qBox.value.trim());
+                    } else {
+                        toast(err?.message || 'Không lưu được', 'err');
+                    }
+                }
+            }),
+        );
+
+        btnReset.addEventListener('click', () =>
+            busy(btnReset, async () => {
+                try {
+                    await HH.dropOverride(hhId, templateId);
+                    toast('Đã bỏ mọi sửa đổi của hộ này');
+                    sheet.close();
+                    renderPreview({ force: true });
+                } catch (err) {
+                    toast(err?.message || 'Không bỏ được sửa đổi', 'err');
+                }
+            }),
+        );
+
+        load('');
+    };
 
     const openBatchSheet = () => {
         const ids = [...state.selection];
@@ -917,6 +1095,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const started = performance.now();
         setStatus('Đang render bản sớ…', 'busy');
         btnPdf.disabled = true;
+        btnEdit.disabled = true;
         btnReload.hidden = true;
 
         try {
@@ -941,6 +1120,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 fitPreview(f);
                 // Chỉ báo "sẵn sàng" khi iframe đã thực sự vẽ xong.
                 btnPdf.disabled = false;
+                btnEdit.disabled = false;
                 btnReload.hidden = false;
                 setStatus(
                     `Sớ đã sẵn sàng · ${Math.round((out.htmlLength || 0) / 1024)} KB`,
@@ -1073,6 +1253,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
     qInput.addEventListener('input', debounce(() => loadList(qInput.value.trim()), 300));
     btnReload.addEventListener('click', () => renderPreview({ force: true }));
     btnPdf.addEventListener('click', exportPdf);
+    btnEdit.addEventListener('click', openCellsSheet);
 
     /* ---------- bề rộng phần chi tiết hộ ---------- */
 

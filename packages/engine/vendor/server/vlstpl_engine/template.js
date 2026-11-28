@@ -693,7 +693,12 @@ class VlsTplTemplate {
                                 if (update.after.qn !== undefined) cell.qn.word = update.after.qn;
                                 if (update.after.nom !== undefined) cell.nom.word = update.after.nom;
                             } else {
-                                cell[this.wsLang].word = update.after;
+                                // Override luôn lưu dạng {qn, nom}; khi mẫu chỉ có một mặt chữ thì
+                                // lấy đúng mặt của mẫu, thiếu thì giữ nguyên chữ gốc.
+                                const after = update.after;
+                                const word =
+                                    after && typeof after === 'object' ? after[this.wsLang] : after;
+                                if (word !== undefined) cell[this.wsLang].word = word;
                             }
                         }
                         validatedResults.push(cell);

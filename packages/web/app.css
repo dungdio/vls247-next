@@ -593,6 +593,17 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-row.is-picked { border-color: var(--line-strong); background: var(--surface-2); }
 .ws-row.is-picked.is-on { background: var(--seal-soft); border-color: var(--seal); }
 
+/* Sửa chữ trên lá sớ (D4) */
+.ws-cells-tools { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.ws-cells-tools .input { flex: 1 1 auto; min-width: 0; }
+.ws-cells { max-height: 52vh; overflow: auto; display: grid; gap: 4px; border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px; background: var(--surface-2); }
+.ws-cell { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+.ws-cell-num { font: 11px/1 var(--mono, ui-monospace); color: var(--text-muted); text-align: right; }
+.ws-cell .input { padding: 4px 8px; font-size: 13px; }
+.ws-cell.is-edited { background: var(--seal-soft); border-radius: 6px; }
+.ws-cell.is-edited .ws-cell-num { color: var(--seal); font-weight: 700; }
+
 .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;

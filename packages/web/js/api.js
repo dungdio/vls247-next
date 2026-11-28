@@ -206,7 +206,13 @@ export const households = {
     addChinhTien: (id, body) => api(`/v1/households/${id}/chinh-tien`, { method: 'POST', body }),
     giaTien: (id) => api(`/v1/households/${id}/gia-tien`),
     addGiaTien: (id, body) => api(`/v1/households/${id}/gia-tien`, { method: 'POST', body }),
-    cells: (id, templateId) => api(`/v1/households/${id}/templates/${templateId}/cells`),
+    cells: (id, templateId, { lang = '', q = '' } = {}) => {
+        const p = new URLSearchParams();
+        if (lang) p.set('lang', lang);
+        if (q) p.set('q', q);
+        const qs = p.toString();
+        return api(`/v1/households/${id}/templates/${templateId}/cells${qs ? `?${qs}` : ''}`);
+    },
     override: (id, templateId) => api(`/v1/households/${id}/overrides/${templateId}`),
     saveOverride: (id, templateId, body) =>
         api(`/v1/households/${id}/overrides/${templateId}`, { method: 'PUT', body }),
