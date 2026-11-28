@@ -170,8 +170,25 @@ export const auth = {
 };
 
 export const households = {
-    list: ({ limit = 50, offset = 0, q = '' } = {}, opts = {}) =>
-        api(`/v1/households?limit=${limit}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ''}`, opts),
+    list: ({ limit = 50, offset = 0, q = '', sort = '', dir = '', hasPersons = '' } = {}, opts = {}) => {
+        const p = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+        if (q) p.set('q', q);
+        if (sort) p.set('sort', sort);
+        if (dir) p.set('dir', dir);
+        if (hasPersons !== '') p.set('hasPersons', hasPersons);
+        return api(`/v1/households?${p}`, opts);
+    },
+    // Lấy thông tin một tập hộ cụ thể (tối đa 500 id/lần ở server).
+    byIds: (ids, opts = {}) =>
+        api(`/v1/households?ids=${ids.join(',')}&limit=${Math.min(ids.length || 1, 500)}`, opts),
+    ids: ({ q = '', sort = '', dir = '', hasPersons = '' } = {}, opts = {}) => {
+        const p = new URLSearchParams({ idsOnly: '1' });
+        if (q) p.set('q', q);
+        if (sort) p.set('sort', sort);
+        if (dir) p.set('dir', dir);
+        if (hasPersons !== '') p.set('hasPersons', hasPersons);
+        return api(`/v1/households?${p}`, opts);
+    },
     get: (id, opts = {}) => api(`/v1/households/${id}`, opts),
     create: (body) => api('/v1/households', { method: 'POST', body }),
     update: (id, body) => api(`/v1/households/${id}`, { method: 'PATCH', body }),

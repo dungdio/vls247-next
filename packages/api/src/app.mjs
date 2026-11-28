@@ -33,6 +33,7 @@ const ALLOWED_EMAILS = new Set(
 const emailAllowed = (email) => ALLOWED_EMAILS.size === 0 || ALLOWED_EMAILS.has(email);
 const LIMIT_DEFAULT = 20;
 const LIMIT_MAX = 100;
+const LIMIT_IDS = 5000;
 
 const fail = (reply, status, code, message) => reply.code(status).send({ error: { code, message } });
 
@@ -118,14 +119,62 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
     });
 
     // ---------------- households ----------------
+    // D1: sort/filter phía server để danh sách hộ dùng được với dữ liệu lớn.
+    // `idsOnly=1` trả về danh sách id của TOÀN BỘ kết quả lọc (không chỉ trang hiện tại)
+    // — cần cho "chọn tất cả kết quả" ở UI.
+    const HOUSEHOLD_SORTS = {
+        name: { key: { name: 1 }, collation: { locale: 'vi', strength: 1 } },
+        updated: { key: { updatedAt: -1 } },
+        created: { key: { createdAt: -1 } },
+        persons: { key: { personCount: -1, name: 1 } },
+    };
+
     app.get('/v1/households', { preHandler: authenticate }, async (req) => {
         const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
         const offset = Math.max(Number(req.query.offset) || 0, 0);
-        const q = (req.query.q || '').trim();
-        const filter = { tenantId: req.user.tenantId };
-        if (q) filter.name = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+        const q = String(req.query.q || '').trim();
+        const filter = { tenantId: req.user.tenantId, active: { $ne: false } };
+        if (q) {
+            const rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            filter.$or = [
+                { name: { $regex: rx, $options: 'i' } },
+                { address: { $regex: rx, $options: 'i' } },
+            ];
+        }
+        if (req.query.hasPersons === '1') filter.personCount = { $gt: 0 };
+        if (req.query.hasPersons === '0') filter.$and = [{ $or: [{ personCount: { $exists: false } }, { personCount: 0 }] }];
+        if (req.query.minPersons) filter.personCount = { $gte: Number(req.query.minPersons) || 0 };
+        // Xem/xử lý một tập hộ cụ thể (chọn nhiều ở UI), giữ nguyên thứ tự không quan trọng.
+        if (req.query.ids) {
+            const ids = String(req.query.ids)
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .slice(0, 500)
+                .map((s) => asOid(s))
+                .filter(Boolean);
+            filter._id = { $in: ids };
+        }
+
+        const sortName = String(req.query.sort || 'updated');
+        const dir = req.query.dir === 'asc' ? 1 : req.query.dir === 'desc' ? -1 : null;
+        const spec = HOUSEHOLD_SORTS[sortName] || HOUSEHOLD_SORTS.updated;
+        const sortKey = { ...spec.key };
+        if (dir) for (const k of Object.keys(sortKey)) sortKey[k] = dir;
+        const findOpts = spec.collation ? { collation: spec.collation } : {};
+
+        if (req.query.idsOnly === '1') {
+            const docs = await households
+                .find(filter, { projection: { _id: 1 }, ...findOpts })
+                .sort(sortKey)
+                .limit(LIMIT_IDS)
+                .toArray();
+            const total = await households.countDocuments(filter);
+            return { ids: docs.map((d) => String(d._id)), total, truncated: total > docs.length };
+        }
+
         const [items, total] = await Promise.all([
-            households.find(filter).sort({ updatedAt: -1 }).skip(offset).limit(limit).toArray(),
+            households.find(filter, findOpts).sort(sortKey).skip(offset).limit(limit).toArray(),
             households.countDocuments(filter),
         ]);
         return { items: items.map(householdDto), total, limit, offset };

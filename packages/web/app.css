@@ -488,6 +488,40 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-head { color: var(--seal); font-size: 10px; }
 .ws-controls { display: grid; gap: var(--sp-2); }
 
+/* sửa tại chỗ: hộ + tín chủ */
+.ws-save-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-height: 20px; }
+.ws-save { font-size: var(--fs-xs); color: var(--ink-3); }
+.ws-save.dirty { color: var(--warn-ink, #8a5a00); }
+.ws-save.busy { color: var(--ink-2); }
+.ws-save.ok { color: var(--ok-ink, #2f6b3a); }
+.ws-save.err { color: var(--danger, #a3241c); font-weight: 600; }
+.ws-undo-hint { margin-left: auto; }
+.ws-title-input {
+    width: 100%; font-family: var(--font-head); font-size: var(--fs-l); line-height: 1.25;
+    border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
+    color: var(--ink); padding: 2px 6px; margin-left: -6px;
+}
+.ws-title-input:hover { background: var(--surface-2); }
+.ws-title-input:focus { background: var(--surface); border-color: var(--line-strong); outline: none; }
+.ws-hh-name-field { display: block; }
+.ws-table-edit td { padding: 3px 4px; vertical-align: middle; }
+.ws-table-edit th.c-head, .ws-table-edit td.c-head { width: 26px; text-align: center; }
+.ws-table-edit th.c-year, .ws-table-edit td.c-year { width: 66px; }
+.ws-table-edit th.c-gender, .ws-table-edit td.c-gender { width: 88px; }
+.ws-table-edit th.c-print, .ws-table-edit td.c-print { width: 34px; text-align: center; }
+.ws-table-edit input[type="text"], .ws-table-edit input:not([type]), .ws-table-edit input[inputmode], .ws-table-edit select {
+    width: 100%; border: 1px solid transparent; border-radius: var(--r-xs, 4px); background: transparent;
+    padding: 4px 6px; font: inherit; color: var(--ink);
+}
+.ws-table-edit input:hover, .ws-table-edit select:hover { background: var(--surface-2); }
+.ws-table-edit input:focus, .ws-table-edit select:focus {
+    background: var(--surface); border-color: var(--line-strong); outline: none;
+}
+.ws-table-edit input[type="radio"], .ws-table-edit input[type="checkbox"] {
+    width: 15px; height: 15px; accent-color: var(--seal); padding: 0;
+}
+.ws-table-edit tr:has(input[type="radio"]:checked) .ws-edit-name { font-weight: 600; }
+
 .ws-stage-head {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); background: var(--surface);
@@ -516,6 +550,35 @@ dialog::backdrop { background: rgba(29, 28, 26, .42); }
 .ws-hint h2 { font-family: var(--font-head); font-size: var(--fs-l); }
 .ws-hint p { max-width: 46ch; margin: 0 auto; }
 .ws-empty { padding: var(--sp-4); }
+
+/* D1: sắp xếp / lọc / chọn nhiều hộ */
+.ws-filters { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.ws-mini { flex: 0 1 auto; }
+.input-sm {
+    height: 28px; padding: 0 8px; font: inherit; font-size: var(--fs-xs);
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-2);
+}
+.ws-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); cursor: pointer; user-select: none;
+}
+.ws-chip input { margin: 0; }
+.ws-chip:has(input:checked) { border-color: var(--seal); background: var(--seal-soft); color: var(--seal-ink); }
+.ws-count { margin-left: auto; }
+.ws-selbar {
+    display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap;
+    padding: 6px var(--sp-3); border-bottom: 1px solid var(--line); background: var(--surface-2);
+}
+.ws-selbar #ws-seltext { font-size: var(--fs-xs); font-weight: 600; }
+.ws-selactions { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+.ws-selview { max-height: 50vh; overflow: auto; margin: var(--sp-2) 0; }
+.ws-row { display: flex; align-items: flex-start; gap: 8px; }
+.ws-row-main { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.ws-pick { margin: 3px 0 0; flex: 0 0 auto; width: 16px; height: 16px; accent-color: var(--seal); }
+.ws-row.is-picked { border-color: var(--line-strong); background: var(--surface-2); }
+.ws-row.is-picked.is-on { background: var(--seal-soft); border-color: var(--seal); }
 
 .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
