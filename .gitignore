@@ -25,3 +25,6 @@ packages/engine/vendor/**/node_modules/
 /docs/audit/cand2/*
 /docs/audit/ref-warm/*
 /docs/audit/probe-*/*
+
+# var/ - log + state cua start.ps1 (khong commit)
+/var/

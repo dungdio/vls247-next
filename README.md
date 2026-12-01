@@ -79,6 +79,27 @@ docs/DISCOVERY.md, docs/P1.md … docs/P3.md (+ P3-UX-Audit / P3-Performance / P
 
 ## Chạy
 
+### Chạy nhanh — một lệnh (Windows)
+
+`start.ps1` dựng sẵn mọi thứ và tự dò đường dẫn trên máy:
+
+```powershell
+npm ci                  # lần đầu
+.\start.ps1 -Open       # dựng mongod (nếu chưa chạy) + API 3110 + web, mở browser
+.\start.ps1 -Stop       # tắt API (và mongod do script này bật)
+npm test                # golden → snapshot → codec → api → pdf → print → e2e → web
+```
+
+Script tự dò `mongod.exe` (`VLS_MONGOD` → `vendor\mongod.exe` → bản cũ → PATH), thư mục DB
+(`VLS_MONGO_DATA` → `C:\Users\THHTP\vls247\data` → `var\mongo`) và thư mục font (`VLS_FONTS_DIR`).
+Override bằng tham số: `-Port`, `-MongoPort`, `-MongoUri`, `-MongoDataDir`, `-MongoExe`,
+`-FontsDir`, `-AdminEmail`, `-AdminPassword`, `-NoMongo`, `-Open`, `-Stop`.
+Thiếu font thì PDF trả 503 (render vẫn chạy). Tài khoản chưa có trong DB được tạo ở lần chạy đầu:
+`.\start.ps1 -AdminEmail you@example.com -AdminPassword '<mat-khau>'`.
+Log: `var\logs\api.log`, `var\logs\mongod.log`. Trạng thái: `var\started.json`.
+
+### Chạy từng bước
+
 ```powershell
 npm ci
 npm run build:engine

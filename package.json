@@ -10,6 +10,8 @@
   "scripts": {
     "build:engine": "node packages/engine/build.mjs",
     "migrate": "node scripts/migrate.mjs",
+    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File start.ps1",
+    "stop": "powershell -NoProfile -ExecutionPolicy Bypass -File start.ps1 -Stop",
     "api": "node packages/api/src/server.mjs",
     "agent": "node packages/print-agent/src/agent.mjs",
     "test:golden": "node packages/engine/build.mjs && node tests/golden/render.mjs",
