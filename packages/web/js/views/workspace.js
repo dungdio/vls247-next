@@ -909,7 +909,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         el.className = `ws-save ${kind}`;
     };
 
-    const saveState = { pending: new Map(), timer: null, undo: [], redo: [] };
+    const saveState = { pending: new Map(), timer: null, inFlight: null, undo: [], redo: [] };
 
     const personOf = (id) => state.persons.find((p) => String(p.id) === String(id));
 
@@ -969,7 +969,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         return out;
     };
 
-    const flushSaves = async () => {
+    const sendPendingSaves = async () => {
         const jobs = [...saveState.pending.values()];
         saveState.pending.clear();
         if (!jobs.length) return;
@@ -982,12 +982,12 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                     saveState.undo.push({ kind: 'person', id: job.id, before: job.before, after: job.body });
                     saveState.redo.length = 0;
                 } else if (job.kind === 'hh') {
-                    const out = await HH.update(state.hhId, job.body);
+                    const out = await HH.update(job.hhId, job.body);
                     state.hh = { ...state.hh, ...out };
                     saveState.undo.push({ kind: 'hh', before: job.before, after: job.body });
                     saveState.redo.length = 0;
                 } else if (job.kind === 'cere') {
-                    const out = await HH.saveCeremony(state.hhId, { ...job.body, rev: state.ceremony?.rev || 0 });
+                    const out = await HH.saveCeremony(job.hhId, { ...job.body, rev: state.ceremony?.rev || 0 });
                     state.ceremony = out;
                     saveState.undo.push({ kind: 'cere', before: job.before, after: job.body });
                     saveState.redo.length = 0;
@@ -1008,11 +1008,24 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         schedulePreviewRefresh();
     };
 
+    const flushSaves = () => {
+        if (!saveState.inFlight) {
+            saveState.inFlight = sendPendingSaves().finally(() => {
+                saveState.inFlight = null;
+            });
+        }
+        return saveState.inFlight;
+    };
+
+    const drainSaves = async () => {
+        while (saveState.inFlight || saveState.pending.size) await flushSaves();
+    };
+
     const scheduleSave = (key, job) => {
-        saveState.pending.set(key, job);
+        saveState.pending.set(key, { ...job, hhId: state.hhId });
         setSave('Chưa lưu…', 'dirty');
         clearTimeout(saveState.timer);
-        saveState.timer = setTimeout(flushSaves, 700);
+        saveState.timer = setTimeout(drainSaves, 700);
     };
 
     let previewTimer = null;
@@ -1223,15 +1236,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const hhName = midBody.querySelector('#ws-hh-name');
         const hhAddr = midBody.querySelector('#ws-hh-addr');
         const watchHousehold = (el, field) => {
-            let timer = null;
             el.addEventListener('input', () => {
-                clearTimeout(timer);
-                const value = el.value;
-                setSave('Chưa lưu…', 'dirty');
-                timer = setTimeout(() => {
-                    const before = { [field]: field === 'name' ? h.name || '' : h.address || '' };
-                    scheduleSave(`hh:${field}`, { kind: 'hh', body: { [field]: value }, before });
-                }, 400);
+                const before = { [field]: state.hh[field] || '' };
+                scheduleSave(`hh:${field}`, { kind: 'hh', body: { [field]: el.value }, before });
             });
         };
         watchHousehold(hhName, 'name');
@@ -1241,29 +1248,12 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const cereDate = midBody.querySelector('#ws-cere-date');
         const cereTime = midBody.querySelector('#ws-cere-time');
         const watchCeremony = (el, field) => {
-            let timer = null;
-            el.addEventListener('input', () => {
-                clearTimeout(timer);
-                const value = el.value;
+            const queueEdit = () => {
                 const before = { [field]: state.ceremony?.[field] || '' };
-                setSave('Chưa lưu…', 'dirty');
-                timer = setTimeout(() => {
-                    if (String(value) === String(before[field])) {
-                        setSave('Không đổi', 'ok');
-                        return;
-                    }
-                    scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before });
-                }, 400);
-            });
-            el.addEventListener('change', () => {
-                clearTimeout(timer);
-                const value = el.value;
-                if (String(value) === String(state.ceremony?.[field] || '')) {
-                    setSave('Không đổi', 'ok');
-                    return;
-                }
-                scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before: { [field]: state.ceremony?.[field] || '' } });
-            });
+                scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: el.value }, before });
+            };
+            el.addEventListener('input', queueEdit);
+            el.addEventListener('change', queueEdit);
         };
         watchCeremony(cereDate, 'ngayCung');
         watchCeremony(cereTime, 'gioCung');
@@ -1299,24 +1289,19 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 const p = personOf(id);
                 if (!p) return;
                 const value = read();
-                if (String(value) === String(displayValue(p, field))) return; // không đổi
+                const key = `${id}:${field}`;
+                if (String(value) === String(displayValue(p, field)) && !saveState.pending.has(key) && !saveState.inFlight) return;
                 const before = bodyForPerson(p, field, displayValue(p, field));
                 const body = bodyForPerson(p, field, value);
-                scheduleSave(`${id}:${field}`, { kind: 'person', id, body, before });
+                scheduleSave(key, { kind: 'person', id, body, before });
             };
-            el.addEventListener('input', () => {
-                if (el.tagName === 'INPUT' && (el.type === 'text' || !el.type)) {
-                    setSave('Chưa lưu…', 'dirty');
-                    clearTimeout(el._t);
-                    el._t = setTimeout(commit, 500);
-                }
-            });
-            el.addEventListener('change', commit);
-            if (field === 'year') {
+            if (el.tagName === 'INPUT' && el.type === 'text') {
                 el.addEventListener('input', () => {
-                    el.value = el.value.replace(/\D/g, '').slice(0, 4);
+                    if (field === 'year') el.value = el.value.replace(/\D/g, '').slice(0, 4);
+                    commit();
                 });
             }
+            el.addEventListener('change', commit);
         });
 
         midBody.querySelector('#ws-addperson').addEventListener('click', async (e) => {
@@ -1610,9 +1595,22 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     /* ---------- chọn hộ ---------- */
 
-    const selectHousehold = (id) => {
-        if (!id || id === state.hhId) return;
-        loadHousehold(id);
+    let selectionEpoch = 0;
+    const selectHousehold = async (id) => {
+        if (!id) return;
+        const epoch = ++selectionEpoch;
+        midBody.inert = true;
+        try {
+            clearTimeout(saveState.timer);
+            await drainSaves();
+            if (epoch !== selectionEpoch || id === state.hhId || !root.isConnected) return;
+            saveState.undo.length = 0;
+            saveState.redo.length = 0;
+            clearTimeout(previewTimer);
+            await loadHousehold(id);
+        } finally {
+            if (epoch === selectionEpoch) midBody.inert = false;
+        }
     };
 
     /** Chọn/bỏ chọn nhiều hộ; shift để chọn khoảng liên tục trong danh sách đang thấy. */
@@ -1779,7 +1777,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     // Ctrl+Z / Ctrl+Shift+Z (+ Ctrl+Y) — bỏ qua khi đang gõ trong ô nhập.
     const onKey = (e) => {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        if (midBody.inert || !(e.ctrlKey || e.metaKey) || e.altKey) return;
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
         const k = (e.key || '').toLowerCase();
