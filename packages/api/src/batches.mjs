@@ -56,10 +56,15 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
         const b = await batches.findOne({ _id: batchId });
         if (!b) return null;
         const active = counts.pending + counts.frozen + counts.rendering;
-        let status = b.status;
-        if (status === 'running' && active === 0) status = counts.failed ? 'done_with_errors' : 'done';
-        await batches.updateOne({ _id: batchId }, { $set: { counts, status, updatedAt: new Date() } });
-        return { ...b, counts, status };
+        const patch = { counts, updatedAt: new Date() };
+        if (b.status === 'running' && active === 0 && Object.values(counts).reduce((n, count) => n + count, 0) === b.total) {
+            await batches.updateOne(
+                { _id: batchId, status: 'running' },
+                { $set: { ...patch, status: counts.failed ? 'done_with_errors' : 'done' } },
+            );
+        } else {
+            await batches.updateOne({ _id: batchId }, { $set: patch });
+        }
     };
 
     const writePdf = async (batchId, idx, pdf) => {
@@ -99,7 +104,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
                         lang: batch.lang || undefined,
                     });
                     await items.updateOne(
-                        { _id: doc._id },
+                        { _id: doc._id, status: 'frozen' },
                         {
                             $set: {
                                 status: 'frozen',
@@ -111,7 +116,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
                     );
                 } catch (err) {
                     await items.updateOne(
-                        { _id: doc._id },
+                        { _id: doc._id, status: 'frozen' },
                         {
                             $set: {
                                 status: 'failed',
@@ -127,7 +132,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
 
             // 2) render
             const toRender = await items.findOneAndUpdate(
-                { batchId: batch._id, status: 'frozen' },
+                { batchId: batch._id, status: 'frozen', snapshotJson: { $exists: true } },
                 { $inc: { attempt: 1 }, $set: { status: 'rendering', startedAt: new Date() } },
                 { sort: { idx: 1 }, returnOriginal: false },
             );
@@ -189,15 +194,19 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
 
     /** Đưa item dở dang về hàng đợi sau khi tiến trình chết. */
     const recover = async () => {
+        await items.updateMany(
+            { status: 'rendering', attempt: { $gte: MAX_ATTEMPT } },
+            { $set: { status: 'failed', error: 'Bị gián đoạn quá số lần cho phép' } },
+        );
         const r = await items.updateMany(
             { status: 'rendering' },
             { $set: { status: 'frozen', recoveredAt: new Date() } },
         );
         const f = await items.updateMany(
-            { status: 'frozen', snapshotJson: { $exists: false }, attempt: { $gte: MAX_ATTEMPT } },
-            { $set: { status: 'failed', error: 'Bị gián đoạn quá số lần cho phép' } },
+            { status: 'frozen', snapshotJson: { $exists: false } },
+            { $set: { status: 'pending', recoveredAt: new Date() } },
         );
-        if (r.modifiedCount || f.modifiedCount) log(`khôi phục: ${r.modifiedCount} đang render, ${f.modifiedCount} quá hạn`);
+        if (r.modifiedCount || f.modifiedCount) log(`khôi phục: ${r.modifiedCount} đang render, ${f.modifiedCount} chưa có snapshot`);
         for (const b of await batches.find({ status: 'running' }).toArray()) await refreshBatch(b._id);
     };
 
@@ -243,7 +252,13 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
                 attempt: 0,
                 createdAt: now,
             }));
-            for (let i = 0; i < docs.length; i += 100) await items.insertMany(docs.slice(i, i + 100));
+            try {
+                for (let i = 0; i < docs.length; i += 100) await items.insertMany(docs.slice(i, i + 100));
+            } catch (err) {
+                await batches.deleteOne({ _id: batchId });
+                await items.deleteMany({ batchId });
+                throw err;
+            }
             start();
             return { id: String(batchId), total: docs.length, status: 'running' };
         },

@@ -286,6 +286,28 @@ test('sửa tín chủ: rev tăng, rev cũ -> 409 kèm bản hiện tại', asyn
     assert.equal(readBack.json().items[0].properName.surname, '陳');
 });
 
+test('D9: lưu và xoá xưng hô, tuổi chước của tín chủ', async () => {
+    const list = await app.inject({ method: 'GET', url: `/v1/households/${householdId}/persons`, headers: auth() });
+    const current = list.json().items.find((p) => p.id === personId);
+    const xungHoId = String(new ObjectId());
+    const update = (payload) => app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(), payload,
+    });
+    const saved = await update({ rev: current.rev, xungHoId, tuoiChuoc: 61 });
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().xungHoId, xungHoId);
+    assert.equal(saved.json().tuoiChuoc, 61);
+
+    const legacy = await db.db.collection('tinchus').findOne({ _id: new ObjectId(personId) });
+    assert.equal(String(legacy.xungHo), xungHoId);
+    assert.equal(legacy.tuoiChuoc, 61);
+
+    const cleared = await update({ rev: saved.json().rev, xungHoId: null, tuoiChuoc: 0 });
+    assert.equal(cleared.statusCode, 200, cleared.body);
+    assert.equal(cleared.json().xungHoId, null);
+    assert.equal(cleared.json().tuoiChuoc, 0);
+});
+
 test('tín chủ: id sai, cross-tenant, thiếu rev, thiếu tên', async () => {
     const badId = await app.inject({ method: 'PATCH', url: '/v1/persons/khong-phai-id', headers: auth(), payload: { rev: 0 } });
     assert.equal(badId.statusCode, 404);
@@ -354,12 +376,16 @@ test('cung: put tạo mới rồi cập nhật, ngày sai -> 400, rev lệch -> 
     assert.equal(put.json().gioCung, 'thìn');
     assert.equal(put.json().rev, 0);
 
+    const noiCungId = String(new ObjectId());
+    const ngachSoId = String(new ObjectId());
     const upd = await app.inject({
         method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(),
-        payload: { rev: 0, gioCung: 'tỵ' },
+        payload: { rev: 0, gioCung: 'tỵ', noiCungId, ngachSoIds: [ngachSoId] },
     });
     assert.equal(upd.statusCode, 200, upd.body);
     assert.equal(upd.json().gioCung, 'tỵ');
+    assert.equal(upd.json().noiCungId, noiCungId);
+    assert.deepEqual(upd.json().ngachSoIds, [ngachSoId]);
     assert.equal(upd.json().rev, 1);
 
     const badDate = await app.inject({

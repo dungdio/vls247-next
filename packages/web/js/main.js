@@ -123,7 +123,11 @@ async function route() {
     window.scrollTo(0, 0);
 
     try {
-        const result = await match.mount({ params, main, prev, setTitle, setActions, setBack });
+        const replaceRoute = (next) => {
+            currentKey = next;
+            history.replaceState(null, '', next);
+        };
+        const result = await match.mount({ params, main, prev, setTitle, setActions, setBack, replaceRoute });
         cleanup = result || null;
     } catch (err) {
         if (err?.code === 'UNAUTHORIZED') return;
