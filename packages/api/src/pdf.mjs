@@ -6,13 +6,13 @@
  * còn font trên máy chủ KHÔNG được cài (bản gốc cài font lúc setup). Không nhúng thì
  * Chromium thay bằng font hệ thống -> sai chữ Hán Nôm.
  *
- * ponytail: mỗi lần render tạo 1 file tạm + 1 page; tối ưu pool/context khi có số đo
+ * Mỗi lần render dùng một page riêng; tối ưu pool/context khi có số đo
  * cho thấy đây là điểm nghẽn. Chromium dùng lại 1 instance cho cả process.
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Kích thước khổ in (mm) — copy từ bản gốc `vendor/server/models/SettingsSo.js:40-105`
 // (getPaperTypeConfig). Không import vendor model để tầng API không phụ thuộc engine.
@@ -31,16 +31,20 @@ let browserPromise = null;
 const getBrowser = () => {
     // Dùng Chrome hệ thống trước (máy chủ Windows đã có sẵn), fallback bản Chromium của
     // Playwright nếu cài bằng `npx playwright install chromium`.
-    // Cần --allow-file-access-from-files để trang file:// tải được font file://.
     if (!browserPromise) {
-        const args = ['--allow-file-access-from-files'];
-        browserPromise = chromium.launch({ channel: 'chrome', args })
-            .catch(() => chromium.launch({ channel: 'chromium', args }));
+        const executablePath = process.env.VLS_CHROMIUM_PATH;
+        const launching = executablePath
+            ? chromium.launch({ executablePath })
+            : chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'chromium' }));
+        browserPromise = launching.catch((err) => {
+            browserPromise = null;
+            throw err;
+        });
     }
     return browserPromise;
 };
 
-const toFileUrl = (p) => 'file:///' + p.replace(/\\/g, '/').replace(/^\//, '');
+const toFileUrl = (p) => pathToFileURL(p).href;
 
 const escapeFamily = (s) => s.replace(/['"\\]/g, '');
 
@@ -48,7 +52,7 @@ const escapeFamily = (s) => s.replace(/['"\\]/g, '');
  * CSS @font-face cho mọi .ttf/.otf trong <fontsDir>/<sub>.
  * Tên family = tên file (không đuôi) — đúng quy ước engine dùng trong HTML.
  */
-export async function fontFaceCss(fontsDir) {
+export async function fontFaceCss(fontsDir, urlFor = toFileUrl) {
     const dirs = [path.join(fontsDir, 'nom'), path.join(fontsDir, 'qn'), fontsDir];
     const seen = new Set();
     const faces = [];
@@ -64,7 +68,7 @@ export async function fontFaceCss(fontsDir) {
             const family = escapeFamily(name.replace(/\.(ttf|otf)$/i, ''));
             if (seen.has(family)) continue;
             seen.add(family);
-            const url = toFileUrl(path.join(dir, name));
+            const url = urlFor(path.join(dir, name));
             faces.push(`@font-face{font-family:'${family}';src:url('${url}');font-display:block;}`);
         }
     }
@@ -76,37 +80,71 @@ export async function fontFaceCss(fontsDir) {
  * @param {object} opts  { fontsDir, paper='A3s', widthMm, heightMm }
  * @returns {Promise<{pdf: Buffer, widthMm: number, heightMm: number, paper: string, families: number}>}
  */
-export async function renderPdf(html, { fontsDir, paper = 'A3s', widthMm, heightMm } = {}) {
+export async function renderPdf(html, { fontsDir, paper = 'A3s', widthMm, heightMm, printBackground = true } = {}) {
     if (!html) throw new Error('renderPdf: thiếu html');
     if (!fontsDir) throw new Error('renderPdf: thiếu fontsDir');
     const size = PAPER_MM[paper] || PAPER_MM.A3s;
     const width = widthMm || size.width;
     const height = heightMm || size.height;
 
-    const { css, families } = await fontFaceCss(fontsDir);
+    const origin = 'https://vls-render.invalid';
+    const documentUrl = origin + '/sheet.html';
+    const fonts = new Map();
+    const { css, families } = await fontFaceCss(fontsDir, (file) => {
+        const url = `${origin}/fonts/${fonts.size}`;
+        fonts.set(url, file);
+        return url;
+    });
     const full = `<!doctype html><html><head><meta charset="utf-8"><style>${css}\nhtml,body{margin:0;padding:0;}</style></head><body>${html}</body></html>`;
-
-    const tmp = path.join(os.tmpdir(), `vls247-${process.pid}-${Date.now()}.html`);
-    await fs.writeFile(tmp, full, 'utf8');
 
     const browser = await getBrowser();
     const page = await browser.newPage();
     try {
-        await page.goto(toFileUrl(tmp), { waitUntil: 'load' });
+        // Trang tạm và font được cấp từ bộ nhớ/process theo đúng danh sách font đã cấu hình.
+        await page.route('**/*', (route) => {
+            const url = route.request().url();
+            if (url === documentUrl) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: full });
+            if (fonts.has(url)) return route.fulfill({ path: fonts.get(url) });
+            return route.abort();
+        });
+        await page.goto(documentUrl, { waitUntil: 'load' });
         await page.evaluate(() => (document.fonts ? document.fonts.ready : true));
         await page.emulateMedia({ media: 'print' });
         const pdf = await page.pdf({
             width: `${width}mm`,
             height: `${height}mm`,
             margin: { top: 0, right: 0, bottom: 0, left: 0 },
-            printBackground: true,
+            printBackground,
             preferCSSPageSize: false,
         });
         return { pdf, widthMm: width, heightMm: height, paper, families: families.length };
     } finally {
         await page.close();
-        await fs.unlink(tmp).catch(() => {});
     }
+}
+
+/** Áp cấu hình giấy đã chốt lên từng lá sớ, không sửa template dùng chung. */
+export function applyPrintProfile(html, profile) {
+    if (!profile) return html;
+    let output = html;
+    if (profile.mode === 'blank') {
+        // Dữ liệu nền hợp lệ có mặt sẵn trong HTML do engine sinh, không cần truy cập nguồn ngoài.
+        const background = html.match(/window\.VLS_BG_BASE64\s*=\s*"(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"/)?.[1];
+        if (!background || !/id="vlscontent"\s+style="/.test(html)) {
+            throw Object.assign(new Error('Mẫu này chưa có nền tương thích giấy trắng'), { status: 422, code: 'PAPER_BACKGROUND_UNAVAILABLE' });
+        }
+        output = html.replace(/id="vlscontent"\s+style="/,
+            `id="vlscontent" style="background-image:url('${background}');background-size:cover;background-position:center;`);
+    }
+    const { offsetXMm = 0, offsetYMm = 0, scale = 1 } = profile;
+    if (offsetXMm || offsetYMm || scale !== 1) {
+        if (!/id="vlscontent"\s+style="/.test(output)) {
+            throw Object.assign(new Error('Mẫu này chưa hỗ trợ hiệu chuẩn vị trí'), { status: 422, code: 'PAPER_CALIBRATION_UNAVAILABLE' });
+        }
+        output = output.replace(/id="vlscontent"\s+style="/,
+            `id="vlscontent" style="transform:translate(${offsetXMm}mm,${offsetYMm}mm) scale(${scale});transform-origin:top left;`);
+    }
+    return output;
 }
 
 export async function closePdfRenderer() {

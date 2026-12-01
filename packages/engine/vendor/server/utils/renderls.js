@@ -3360,13 +3360,17 @@ const renderLongso = async (longsoId, hoGiaDinhId, cellsConfigRuntime, groupPrin
                 ngachCoDinh,
             },
             {
-                printingConfig,
+                printingConfig: defaultPrintingConfig,
                 contentLayout
             }
         ] = await Promise.all([
             Loaders.longso(longsoId),
             loadConfigDefault()
         ]);
+
+        const printingConfig = groupPrintingConfig.printLayout
+            ? { ...defaultPrintingConfig, ...groupPrintingConfig.printLayout }
+            : defaultPrintingConfig;
 
         const { config: llsConfig } = await Loaders.liemLuatConfig(shortUID); // cấu hình liêm luật sớ
         if (!llsConfig) {
@@ -3384,7 +3388,6 @@ const renderLongso = async (longsoId, hoGiaDinhId, cellsConfigRuntime, groupPrin
         );
         // format lại cấu hình cell config runtime
         const cellsCfgRT = formatCellsCRT(cellsConfigRuntime, lang);
-        // const printingConfigRT = { ...printingConfig, ...(groupPrintingConfig.cauHinhIn || {}) };
         const { dpi } = contentLayout;
         const printingConfigRT = {
             ...printingConfig,

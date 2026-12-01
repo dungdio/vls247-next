@@ -213,8 +213,7 @@ export const createLegacyRepo = (db) => {
      * Tạo doc khachhang cho hộ mới (render cần doc này: giaQuyen + các mảng tham chiếu).
      * Gọi trong cùng request tạo hộ; trả id đã ghi vào `legacyId`.
      */
-    const ensureLegacyHousehold = async (household) => {
-        if (household.legacyId) return oid(household.legacyId);
+    const createLegacyHousehold = async (household) => {
         const now = new Date();
         const doc = {
             _id: household.legacyId && oid(household.legacyId) ? oid(household.legacyId) : new ObjectId(),
@@ -237,6 +236,9 @@ export const createLegacyRepo = (db) => {
         await khachhangs.insertOne(doc);
         return doc._id;
     };
+
+    const ensureLegacyHousehold = async (household) =>
+        household.legacyId ? oid(household.legacyId) : createLegacyHousehold(household);
 
     // ---------------- persons (tín chủ) ----------------
     /** hộ sở hữu một tín chủ (để kiểm tra quyền trước khi sửa) */
@@ -270,7 +272,7 @@ export const createLegacyRepo = (db) => {
         return docs.map(personDto);
     };
 
-    const createPerson = async (household, body) => {
+    const createPerson = async (household, body, { inferHead = true } = {}) => {
         const hid = await ensureLegacyHousehold(household);
         const count = await tinchus.countDocuments({ hoGiaDinh: hid, active: { $ne: false } });
         const now = new Date();
@@ -279,7 +281,7 @@ export const createLegacyRepo = (db) => {
             _id: new ObjectId(),
             printable: body.printable !== false,
             active: true,
-            hoh: count === 0 ? true : !!body.isHead,
+            hoh: !!body.isHead || (inferHead && count === 0),
             gender: oid(body.gioiTinhId),
             dob: {
                 day: str(body.dob && body.dob.day) || '00',
@@ -659,13 +661,14 @@ export const createLegacyRepo = (db) => {
     const removeGiaTien = (household, id, opts) => deleteRite(household, giatiens, 'cacGiaTien', id, opts);
 
     // ---------------- dictionaries (chỉ đọc, cho select trong editor) ----------------
-    const listDict = async (kind) => {
-        const docs = await baseDict
-            .find({ __t: str(kind), active: { $ne: false } }, { projection: { qn: 1, nom: 1 } })
-            .sort({ qn: 1 })
-            .limit(500)
-            .toArray();
-        return docs.map(dictDto);
+    const listDict = async (kind, { limit = 500, offset = 0, query } = {}) => {
+        const filter = { __t: str(kind), active: { $ne: false } };
+        if (query) filter.$or = [{ qn: query }, { nom: query }];
+        const [docs, total] = await Promise.all([
+            baseDict.find(filter, { projection: { qn: 1, nom: 1 } }).sort({ qn: 1, _id: 1 }).skip(offset).limit(limit).toArray(),
+            baseDict.countDocuments(filter),
+        ]);
+        return { items: docs.map(dictDto), total, limit, offset };
     };
 
     // ---------------- per-sớ override (sửa chữ trên một bản sớ) ----------------
@@ -716,8 +719,21 @@ export const createLegacyRepo = (db) => {
         await khachhangs.updateOne({ _id: hid }, { $set });
     };
 
+    // Chỉ dùng để dọn bản nhập mới với id được tạo riêng, trước khi API công bố hộ.
+    const dropUnpublishedHousehold = async (household) => {
+        const hid = legacyHouseholdId(household);
+        await Promise.all([
+            ...[tinchus, diachicungs, thongtincungs, chinhtiens, giatiens]
+                .map((collection) => collection.deleteMany({ hoGiaDinh: hid })),
+            overrides.deleteMany({ tenantId: household.tenantId, householdId: String(household._id) }),
+            khachhangs.deleteOne({ _id: hid }),
+        ]);
+    };
+
     return {
         ensureLegacyHousehold,
+        createLegacyHousehold,
+        dropUnpublishedHousehold,
         legacyHouseholdId,
         patchLegacyHousehold,
         ownerOfPerson,

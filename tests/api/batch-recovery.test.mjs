@@ -69,4 +69,13 @@ test('D3: phục hồi lượt xuất gián đoạn lúc tạo snapshot hoặc r
     await queue.tick();
     await queue.tick();
     assert.equal((await queue.get({ tenantId, id })).status, 'done');
+
+    const many = Array.from({ length: 601 }, () => String(new ObjectId()));
+    const large = await queue.create({ tenantId, templateId: 504, householdIds: many, copies: 2 });
+    queue.stop();
+    const page = await queue.get({ tenantId, id: large.id, offset: 590, limit: 20 });
+    assert.equal(page.itemTotal, 601);
+    assert.equal(page.items.length, 11);
+    assert.equal(page.items[0].idx, 590);
+    assert.equal(page.copies, 2);
 });

@@ -21,7 +21,6 @@ const { ObjectId } = mongodbPkg;
 
 export const MAX_ATTEMPT = 3;
 const TICK_MS = 350;
-const MAX_ITEMS = 500;
 
 const oid = (v) => (v instanceof ObjectId ? v : ObjectId.isValid(String(v || '')) ? new ObjectId(String(v)) : null);
 
@@ -102,6 +101,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
                         templateId: batch.templateId,
                         householdId: String(doc.householdId),
                         lang: batch.lang || undefined,
+                        paper: batch.paper,
                     });
                     await items.updateOne(
                         { _id: doc._id, status: 'frozen' },
@@ -144,7 +144,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
             }
             const t0 = Date.now();
             try {
-                const out = await renderPdf({ snapshotJson: item.snapshotJson, paper: batch.paper });
+                const out = await renderPdf({ snapshotJson: item.snapshotJson, paper: batch.paper, pdfCopies: batch.copies || 1 });
                 const file = await writePdf(batch._id, item.idx, out.pdf);
                 await items.updateOne(
                     { _id: item._id },
@@ -153,6 +153,7 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
                             status: 'rendered',
                             file,
                             bytes: out.pdf.length,
+                            pages: out.pages ?? item.pages,
                             ms: Date.now() - t0,
                             renderedAt: new Date(),
                         },
@@ -221,9 +222,6 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
             if (!Array.isArray(householdIds) || !householdIds.length) {
                 throw Object.assign(new Error('Chưa chọn hộ nào'), { status: 400, code: 'NO_HOUSEHOLDS' });
             }
-            if (householdIds.length > MAX_ITEMS) {
-                throw Object.assign(new Error(`Tối đa ${MAX_ITEMS} hộ mỗi lượt`), { status: 422, code: 'TOO_MANY' });
-            }
             const now = new Date();
             const res = await batches.insertOne({
                 tenantId,
@@ -272,22 +270,26 @@ export function createBatchQueue({ db, freeze, renderPdf, dataDir }) {
             return rows.map((b) => ({ ...b, id: String(b._id) }));
         },
 
-        async get({ tenantId, id, itemStatus = '' }) {
+        async get({ tenantId, id, itemStatus = '', limit = 200, offset = 0 }) {
             const _id = oid(id);
             if (!_id) throw Object.assign(new Error('id không hợp lệ'), { status: 400, code: 'BAD_ID' });
             const b = await batches.findOne({ _id, tenantId });
             if (!b) throw Object.assign(new Error('Không tìm thấy lượt xuất'), { status: 404, code: 'NOT_FOUND' });
             const filter = { batchId: _id };
             if (itemStatus) filter.status = itemStatus;
-            const list = await items
-                .find(filter, { projection: { snapshotJson: 0 } })
-                .sort({ idx: 1 })
-                .limit(200)
-                .toArray();
+            const [list, itemTotal, counts] = await Promise.all([
+                items.find(filter, { projection: { snapshotJson: 0, file: 0 } })
+                    .sort({ idx: 1 }).skip(offset).limit(limit).toArray(),
+                items.countDocuments(filter),
+                countByStatus(_id),
+            ]);
             return {
                 ...b,
                 id: String(b._id),
-                counts: await countByStatus(_id),
+                counts,
+                itemTotal,
+                limit,
+                offset,
                 items: list.map((it) => ({ ...it, id: String(it._id), code: it.code, householdId: String(it.householdId) })),
             };
         },

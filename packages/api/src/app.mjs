@@ -11,13 +11,22 @@ import jwt from '@fastify/jwt';
 import cors from '@fastify/cors';
 import mongoose from 'mongoose';
 import crypto from 'node:crypto';
+import { gzip, gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
 
 import { hashPassword, verifyPassword, passwordPolicy } from './password.mjs';
-import { userDto, householdDto, templateDto, templateSetDto, templateRuleDto, printJobDto } from './dto.mjs';
+import { userDto, householdDto, templateDto, templateSetDto, templateRuleDto } from './dto.mjs';
 import { createLegacyRepo } from './legacy.mjs';
 import { createBatchQueue } from './batches.mjs';
+import { registerPrintJobs } from './print-jobs.mjs';
+import { registerPaperProfiles } from './paper-profiles.mjs';
+import { registerPrintRuns } from './print-runs.mjs';
+import { applyPrintProfile, PAPER_MM } from './pdf.mjs';
+import { literalRegex, registerHouseholdTools } from './household-tools.mjs';
 
 const { ObjectId } = mongoose.mongo;
+const compress = promisify(gzip);
+const expand = promisify(gunzip);
 
 const DEFAULT_TENANT = process.env.VLS_DEFAULT_TENANT || 'legacy';
 // Mặc định: mỗi tài khoản tự đăng ký = 1 tenant riêng ("mỗi thầy 1 dữ liệu riêng").
@@ -45,7 +54,7 @@ const asOid = (id) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
 const libraryScope = (tenantId) =>
     tenantId === DEFAULT_TENANT ? { tenantId } : { $or: [{ tenantId }, { tenantId: DEFAULT_TENANT }] };
 
-export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '', dataDir = process.env.VLS_DATA_DIR || 'data' } = {}) {
+export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null, agentToken = process.env.VLS_AGENT_TOKEN || '', agentTenant = process.env.VLS_AGENT_TENANT || '', dataDir = process.env.VLS_DATA_DIR || 'data' } = {}) {
     if (!db) throw new Error('buildApp: thiếu db');
     if (!jwtSecret) throw new Error('buildApp: thiếu jwtSecret');
 
@@ -134,13 +143,10 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
         const offset = Math.max(Number(req.query.offset) || 0, 0);
         const q = String(req.query.q || '').trim();
-        const filter = { tenantId: req.user.tenantId, active: { $ne: false } };
+        const filter = { tenantId: req.user.tenantId, active: req.query.active === 'deleted' ? false : { $ne: false } };
         if (q) {
-            const rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            filter.$or = [
-                { name: { $regex: rx, $options: 'i' } },
-                { address: { $regex: rx, $options: 'i' } },
-            ];
+            const rx = literalRegex(q);
+            filter.$or = [{ name: rx }, { address: rx }];
         }
         if (req.query.hasPersons === '1') filter.personCount = { $gt: 0 };
         if (req.query.hasPersons === '0') filter.$and = [{ $or: [{ personCount: { $exists: false } }, { personCount: 0 }] }];
@@ -490,21 +496,22 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return repo.getCeremony(hh);
     });
 
+    const ceremonyBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            ngayCung: { type: 'string', maxLength: 10 },
+            gioCung: { type: 'string', maxLength: 40 },
+            noiCungId: refId,
+            tuanCungId: refId,
+            ngachSoIds: { type: 'array', maxItems: 2, items: { type: ['string', 'null'], maxLength: 40 } },
+            rev: { type: 'integer', minimum: 0 },
+        },
+    };
     app.put('/v1/households/:id/ceremony', {
         preHandler: authenticate,
         schema: {
-            body: {
-                type: 'object',
-                additionalProperties: false,
-                properties: {
-                    ngayCung: { type: 'string', maxLength: 10 },
-                    gioCung: { type: 'string', maxLength: 40 },
-                    noiCungId: refId,
-                    tuanCungId: refId,
-                    ngachSoIds: { type: 'array', maxItems: 2, items: { type: ['string', 'null'], maxLength: 40 } },
-                    rev: { type: 'integer', minimum: 0 },
-                },
-            },
+            body: ceremonyBody,
         },
     }, async (req, reply) => {
         const hh = await loadHousehold(req, reply, req.params.id);
@@ -548,17 +555,18 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return repo.commonOf(hh);
     });
 
+    const commonBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            tienMaChung: { type: 'array', maxItems: 20, items: tienMaSchema },
+            kinhChung: { type: 'array', maxItems: 20, items: kinhSchema },
+        },
+    };
     app.put('/v1/households/:id/common', {
         preHandler: authenticate,
         schema: {
-            body: {
-                type: 'object',
-                additionalProperties: false,
-                properties: {
-                    tienMaChung: { type: 'array', maxItems: 20, items: tienMaSchema },
-                    kinhChung: { type: 'array', maxItems: 20, items: kinhSchema },
-                },
-            },
+            body: commonBody,
         },
     }, async (req, reply) => {
         const hh = await loadHousehold(req, reply, req.params.id);
@@ -573,23 +581,24 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return { items, total: items.length };
     });
 
+    const chinhTienBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+            ...riteCommon,
+            nguoiDungCungId: refId,
+            tuanCungId: refId,
+            yearOfBirth: { type: 'integer', minimum: 0, maximum: 2200 },
+            yearOfDeath: { type: 'integer', minimum: 0, maximum: 2200 },
+            monthOfDeath: { type: 'integer', minimum: 0, maximum: 12 },
+            dayOfDeath: { type: 'integer', minimum: 0, maximum: 31 },
+            hourOfDeath: { type: 'string', maxLength: 20 },
+        },
+    };
     app.post('/v1/households/:id/chinh-tien', {
         preHandler: authenticate,
         schema: {
-            body: {
-                type: 'object',
-                additionalProperties: false,
-                properties: {
-                    ...riteCommon,
-                    nguoiDungCungId: refId,
-                    tuanCungId: refId,
-                    yearOfBirth: { type: 'integer', minimum: 0, maximum: 2200 },
-                    yearOfDeath: { type: 'integer', minimum: 0, maximum: 2200 },
-                    monthOfDeath: { type: 'integer', minimum: 0, maximum: 12 },
-                    dayOfDeath: { type: 'integer', minimum: 0, maximum: 31 },
-                    hourOfDeath: { type: 'string', maxLength: 20 },
-                },
-            },
+            body: chinhTienBody,
         },
     }, async (req, reply) => {
         const hh = await loadHousehold(req, reply, req.params.id);
@@ -640,14 +649,15 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return { items, total: items.length };
     });
 
+    const giaTienBody = {
+        type: 'object',
+        additionalProperties: false,
+        properties: { ...riteCommon, dateOfDeath: { type: 'string', maxLength: 10 } },
+    };
     app.post('/v1/households/:id/gia-tien', {
         preHandler: authenticate,
         schema: {
-            body: {
-                type: 'object',
-                additionalProperties: false,
-                properties: { ...riteCommon, dateOfDeath: { type: 'string', maxLength: 10 } },
-            },
+            body: giaTienBody,
         },
     }, async (req, reply) => {
         const hh = await loadHousehold(req, reply, req.params.id);
@@ -682,12 +692,36 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         return sendRepo(reply, r, (x) => x);
     });
 
+    registerHouseholdTools(app, {
+        db: db.db, households, templates, repo, authenticate, loadHousehold, libraryScope, fail,
+        schemas: {
+            household: householdBody, person: personBody, address: addressBody, ceremony: ceremonyBody,
+            common: commonBody, chinhTien: chinhTienBody, giaTien: giaTienBody,
+        },
+    });
+
     // ---------------- từ điển (chỉ đọc, cho select của editor) ----------------
     const DICT_KINDS = new Set(['GioiTinh', 'XungHo', 'NgachSo', 'PhapDanhThayCung', 'NoiCung', 'TuanCung', 'YNghe', 'DonViHanhChinh', 'DonViMa', 'NguoiDungCung', 'TenMa', 'KinhTriTung']);
-    app.get('/v1/dict/:kind', { preHandler: authenticate }, async (req, reply) => {
-        if (!DICT_KINDS.has(req.params.kind)) return fail(reply, 400, 'BAD_ID', 'Loại từ điển không hỗ trợ');
-        const items = await repo.listDict(req.params.kind);
-        return { kind: req.params.kind, items, total: items.length };
+    app.get('/v1/dict', { preHandler: authenticate }, async () => ({ kinds: [...DICT_KINDS] }));
+    app.get('/v1/dict/:kind', {
+        preHandler: authenticate,
+        schema: {
+            querystring: {
+                type: 'object',
+                properties: {
+                    q: { type: 'string', maxLength: 120 },
+                    limit: { type: 'integer', minimum: 1, maximum: 500 },
+                    offset: { type: 'integer', minimum: 0 },
+                },
+            },
+        },
+    }, async (req, reply) => {
+        const kind = req.params.kind;
+        if (!DICT_KINDS.has(kind)) return fail(reply, 400, 'BAD_ID', 'Loại từ điển không hỗ trợ');
+        const q = req.query.q?.trim();
+        return { kind, ...await repo.listDict(kind, {
+            limit: req.query.limit, offset: req.query.offset, query: q ? literalRegex(q) : undefined,
+        }) };
     });
 
     // ---------------- override: sửa chữ trên MỘT bản sớ ----------------
@@ -996,233 +1030,63 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         }
     });
 
-    // ---------------- print jobs ----------------
-    // Agent xác thực bằng token riêng (header x-agent-token), KHÔNG dùng JWT người dùng.
-    // Agent phải khai tenant của mình: một máy in chỉ phục vụ một thầy. Thiếu header này thì
-    // agent sẽ nhặt job của tenant khác (in nhầm sớ sang máy khác) — chặn ngay.
-    const requireAgent = async (req, reply) => {
-        const given = String(req.headers['x-agent-token'] || '');
-        if (!agentToken || given.length !== agentToken.length) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
-        const a = Buffer.from(given);
-        const b = Buffer.from(agentToken);
-        if (!crypto.timingSafeEqual(a, b)) return fail(reply, 401, 'UNAUTHENTICATED', 'Sai agent token');
-        const tenant = String(req.headers['x-agent-tenant'] || '');
-        if (!tenant) return fail(reply, 400, 'AGENT_TENANT_REQUIRED', 'Thiếu header x-agent-tenant');
-        req.agentTenant = tenant;
-    };
-
-    // Tải PDF của một job: agent (in) hoặc chính người dùng tenant đó (xem lại bản đã in).
-    const requireAgentOrUser = async (req, reply) => {
-        if (req.headers['x-agent-token']) return requireAgent(req, reply);
-        return authenticate(req, reply);
-    };
-    const tenantOf = (req) => req.agentTenant || (req.user && req.user.tenantId) || '';
-
-    app.post('/v1/print/jobs', {
-        preHandler: authenticate,
-        schema: {
-            body: {
-                type: 'object',
-                required: ['templateId', 'householdId'],
-                additionalProperties: false,
-                properties: {
-                    templateId: { type: 'integer' },
-                    householdId: { type: 'string', minLength: 1 },
-                    lang: { type: 'string', enum: ['qn', 'nom', 'songngu'] },
-                    paper: { type: 'string', enum: ['A4', 'A3', 'A3s', 'long', 'super_long', 'A2'] },
-                    printer: { type: 'string', maxLength: 200 },
-                },
-            },
-        },
-    }, async (req, reply) => {
-        const tenantId = req.user.tenantId;
-        const tpl = await templates.findOne({ _id: req.body.templateId, ...libraryScope(tenantId) }, { projection: { _id: 1 } });
-        if (!tpl) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
-        const _hh = asOid(req.body.householdId);
-        if (!_hh) return fail(reply, 400, 'BAD_ID', 'householdId không hợp lệ');
-        const hh = await households.findOne({ _id: _hh, tenantId });
-        if (!hh) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy hộ');
-        const personCount = await repo.countPersons(hh);
-        if (personCount === 0) return fail(reply, 422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
-
-        // Đóng băng nội dung ngay lúc tạo job: dữ liệu nguồn/override đổi sau đó
-        // KHÔNG được làm thay đổi thứ đã xác nhận in. PDF lúc in sinh từ snapshot này.
-        if (!engine) return fail(reply, 503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
-        const ov = await repo.getOverride({ tenantId, templateId: req.body.templateId, householdId: _hh });
+    // ---------------- snapshot dùng chung cho job in và xuất tệp ----------------
+    const printError = (status, code, message) => Object.assign(new Error(message), { status, code });
+    const freezePrint = async ({ tenantId, templateId, householdId, lang, paper, preserveHtml = false }) => {
+        const template = await templates.findOne({ _id: templateId, ...libraryScope(tenantId) }, { projection: { _id: 1 } });
+        if (!template) throw printError(404, 'NOT_FOUND', 'Không tìm thấy mẫu sớ');
+        const _hh = asOid(householdId);
+        if (!_hh) throw printError(400, 'BAD_ID', 'householdId không hợp lệ');
+        const hh = await households.findOne({ _id: _hh, tenantId, active: { $ne: false } });
+        if (!hh) throw printError(404, 'NOT_FOUND', 'Không tìm thấy hộ');
+        if (!hh.legacyId || !await repo.countPersons(hh)) {
+            throw printError(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
+        }
+        if (!engine) throw printError(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+        const ov = await repo.getOverride({ tenantId, templateId, householdId: _hh });
         let built;
         try {
-            built = await engine.buildSnapshot({
-                longsoId: req.body.templateId,
-                familyId: hh.legacyId,
-                lang: req.body.lang || undefined,
-                cells: ov.cells,
-            });
-        } catch (e) {
-            req.log.error(e);
-            return fail(reply, 422, 'RENDER_FAILED', `Không render được: ${e.message}`);
+            const printLayout = Object.hasOwn(PAPER_MM, paper) ? { paper, ...PAPER_MM[paper] } : undefined;
+            built = await engine.buildSnapshot({ longsoId: templateId, familyId: hh.legacyId, lang: lang || undefined, cells: ov.cells, printLayout });
+        } catch (err) {
+            throw printError(422, 'RENDER_FAILED', err.message);
         }
         const parts = (built.output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
-        const contentSha256 = crypto.createHash('sha256').update(parts.join('\u0000'), 'utf8').digest('hex');
-
-        const doc = {
-            tenantId,
-            templateId: req.body.templateId,
-            householdId: _hh,
-            lang: req.body.lang || null,
-            paper: req.body.paper || 'A3s',
-            printer: req.body.printer || '',
-            status: 'queued',
-            // Snapshot đóng băng nội dung tại thời điểm tạo job. Lưu dạng JSON string vì codec
-            // sinh khoá bắt đầu bằng '$' ({$date}, {$special}) và MongoDB 3.4/driver 3.x từ chối
-            // field name như vậy (đỗ 500 trước đây).
+        if (!parts.length) throw printError(422, 'RENDER_FAILED', 'Không có trang nào để in');
+        return {
+            label: hh.name || '',
             snapshotJson: JSON.stringify(built.snapshot),
-            contentSha256,
+            ...(preserveHtml ? { frozenHtml: (await compress(JSON.stringify(parts))).toString('base64') } : {}),
             pages: parts.length,
-            createdAt: new Date(),
+            contentSha256: crypto.createHash('sha256').update(parts.join('\u0000'), 'utf8').digest('hex'),
         };
-        const { insertedId } = await printJobs.insertOne(doc);
-        return reply.code(201).send(printJobDto({ ...doc, _id: insertedId }));
-    });
-
-    app.get('/v1/print/jobs', { preHandler: authenticate }, async (req) => {
-        const limit = Math.min(Number(req.query.limit) || LIMIT_DEFAULT, LIMIT_MAX);
-        const offset = Math.max(Number(req.query.offset) || 0, 0);
-        const filter = { tenantId: req.user.tenantId };
-        if (req.query.status) filter.status = String(req.query.status);
-        const [items, total] = await Promise.all([
-            printJobs.find(filter).sort({ createdAt: -1 }).skip(offset).limit(limit).toArray(),
-            printJobs.countDocuments(filter),
-        ]);
-        return { items: items.map(printJobDto), total, limit, offset };
-    });
-
-    app.get('/v1/print/jobs/:id', { preHandler: authenticate }, async (req, reply) => {
-        const oid = asOid(req.params.id);
-        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const job = await printJobs.findOne({ _id: oid, tenantId: req.user.tenantId });
-        if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
-        return printJobDto(job);
-    });
-
-    // Claim nguyên tử trong phạm vi tenant của agent: chỉ 1 agent lấy được 1 job.
-    app.post('/v1/print/agent/claim', { preHandler: requireAgent }, async (req, reply) => {
-        const res = await printJobs.findOneAndUpdate(
-            { status: 'queued', tenantId: req.agentTenant },
-            { $set: { status: 'claimed', claimedBy: String(req.headers['x-agent-id'] || 'agent'), claimedAt: new Date() } },
-            { sort: { createdAt: 1 }, returnOriginal: false }
-        );
-        const job = res && (res.value || res);
-        if (!job || !job._id) return reply.code(204).send();
-        return printJobDto(job);
-    });
-
-    app.get('/v1/print/jobs/:id/pdf', { preHandler: requireAgentOrUser }, async (req, reply) => {
-        const oid = asOid(req.params.id);
-        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const tenantId = tenantOf(req);
-        if (!tenantId) return fail(reply, 401, 'UNAUTHENTICATED', 'Thiếu thông tin tenant');
-        const job = await printJobs.findOne({ _id: oid, tenantId });
-        if (!job) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
-        try {
-            // In từ snapshot đã đóng băng lúc tạo job — không đọc lại dữ liệu nguồn.
-            if (!job.snapshotJson && !job.snapshot) throw Object.assign(new Error('Job thiếu snapshot nội dung'), { status: 409, code: 'NO_SNAPSHOT' });
-            if (!engine) throw Object.assign(new Error('Engine chưa sẵn sàng'), { status: 503, code: 'ENGINE_UNAVAILABLE' });
-            if (!makePdf) throw Object.assign(new Error('PDF renderer chưa sẵn sàng'), { status: 503, code: 'PDF_UNAVAILABLE' });
-            const frozen = job.snapshotJson ? JSON.parse(job.snapshotJson) : job.snapshot;
-            const output = await engine.renderSnapshot(frozen);
-            const parts = (output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
-            if (!parts.length) throw Object.assign(new Error('Không có trang nào để in'), { status: 422, code: 'RENDER_FAILED' });
-            const html = parts.join('<div style="page-break-before:always"></div>');
-            const pdfOut = await makePdf(html, { paper: job.paper || 'A3s' });
-            await printJobs.updateOne({ _id: oid }, { $set: { pages: parts.length, pdfWidthMm: pdfOut.widthMm, pdfHeightMm: pdfOut.heightMm } });
-            reply.header('content-type', 'application/pdf');
-            reply.header('x-vls-paper', `${pdfOut.paper} ${pdfOut.widthMm}x${pdfOut.heightMm}mm`);
-            reply.header('x-vls-content-sha256', job.contentSha256 || '');
-            return reply.send(pdfOut.pdf);
-        } catch (e) {
-            req.log.error(e);
-            return fail(reply, e.status || 422, e.code || 'RENDER_FAILED', e.message);
+    };
+    const renderFrozen = async ({ snapshotJson, snapshot, frozenHtml, paper, paperProfile, pdfCopies = 1 }) => {
+        if (!makePdf) throw printError(503, 'PDF_UNAVAILABLE', 'PDF renderer chưa sẵn sàng');
+        let parts;
+        if (frozenHtml) {
+            parts = JSON.parse(await expand(Buffer.from(frozenHtml, 'base64')));
+        } else {
+            if (!snapshotJson && !snapshot) throw printError(409, 'NO_SNAPSHOT', 'Job thiếu snapshot nội dung');
+            if (!engine) throw printError(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
+            const output = await engine.renderSnapshot(snapshotJson ? JSON.parse(snapshotJson) : snapshot);
+            parts = (output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
         }
+        if (!parts.length) throw printError(422, 'RENDER_FAILED', 'Không có trang nào để in');
+        const document = parts.map((part) => applyPrintProfile(part, paperProfile)).join('<div style="page-break-before:always"></div>');
+        const html = Array(pdfCopies).fill(document).join('<div style="page-break-before:always"></div>');
+        const result = await makePdf(html, { paper: paper || 'A3s', printBackground: paperProfile?.mode !== 'preprinted' });
+        return { ...(!Buffer.isBuffer(result) && result), pdf: result.pdf || result.buf || result, pages: parts.length * pdfCopies };
+    };
+    const profiles = db.db.collection('paperProfiles');
+    registerPaperProfiles(app, { profiles, printJobs, requireUser: authenticate, fail, asOid });
+    const printRuns = registerPrintRuns(app, {
+        runs: db.db.collection('printRuns'), printJobs, profiles, requireUser: authenticate, fail, asOid,
     });
+    registerPrintJobs(app, { printJobs, profiles, printRuns, requireUser: authenticate, fail, asOid, freeze: freezePrint, render: renderFrozen, agentToken, agentTenant });
 
-    app.post('/v1/print/jobs/:id/result', {
-        preHandler: requireAgent,
-        schema: {
-            body: {
-                type: 'object',
-                required: ['ok'],
-                additionalProperties: false,
-                properties: {
-                    ok: { type: 'boolean' },
-                    pages: { type: ['integer', 'null'] },
-                    error: { type: 'string', maxLength: 2000 },
-                    dryRun: { type: 'boolean' },
-                },
-            },
-        },
-    }, async (req, reply) => {
-        const oid = asOid(req.params.id);
-        if (!oid) return fail(reply, 400, 'BAD_ID', 'id không hợp lệ');
-        const ok = req.body.ok;
-        const dryRun = !!req.body.dryRun;
-        // dry-run chỉ chứng minh pipeline (claim -> PDF -> file), KHÔNG phải giấy đã in.
-        // "printed" chỉ dành cho lệnh in thật đã gửi tới máy in.
-        const status = !ok ? 'failed' : (dryRun ? 'simulated' : 'printed');
-        const res = await printJobs.findOneAndUpdate(
-            { _id: oid, tenantId: req.agentTenant },
-            {
-                $set: {
-                    status,
-                    pages: req.body.pages === undefined ? null : req.body.pages,
-                    error: ok ? null : String(req.body.error || 'in thất bại'),
-                    dryRun,
-                    finishedAt: new Date(),
-                },
-            },
-            { returnOriginal: false }
-        );
-        const job = res && (res.value || res);
-        if (!job || !job._id) return fail(reply, 404, 'NOT_FOUND', 'Không tìm thấy job in');
-        return printJobDto(job);
-    });
-
-    // ---------------- xuất PDF hàng loạt (D3) ----------------
-    // Chỉ xuất PDF; KHÔNG gửi máy in — in vật lý cần cấu hình giấy/máy in đã được duyệt.
-    const batchQueue = createBatchQueue({
-        db: db.db,
-        dataDir: dataDir || 'data',
-        async freeze({ tenantId, templateId, householdId, lang }) {
-            const err = (status, code, message) => Object.assign(new Error(message), { status, code });
-            if (!engine) throw err(503, 'ENGINE_UNAVAILABLE', 'Engine chưa sẵn sàng');
-            const _hh = asOid(householdId);
-            if (!_hh) throw err(400, 'BAD_ID', 'householdId không hợp lệ');
-            const hh = await households.findOne({ _id: _hh, tenantId });
-            if (!hh) throw err(404, 'NOT_FOUND', 'Không tìm thấy hộ');
-            const personCount = await repo.countPersons(hh);
-            if (personCount === 0) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có tín chủ nào để in sớ');
-            if (!hh.legacyId) throw err(422, 'HOUSEHOLD_EMPTY', 'Hộ chưa có dữ liệu sớ để in');
-            const ov = await repo.getOverride({ tenantId, templateId, householdId: _hh });
-            const { output, snapshot } = await engine.buildSnapshot({
-                longsoId: templateId,
-                familyId: hh.legacyId,
-                lang: lang || undefined,
-                cells: ov.cells,
-            });
-            const pages = (output.worships || []).filter((w) => engine.html(w.lshtml)).length;
-            if (!pages) throw err(422, 'RENDER_FAILED', 'Không có trang nào để in');
-            return { label: hh.name || '', snapshotJson: JSON.stringify(snapshot), pages };
-        },
-        async renderPdf({ snapshotJson, paper }) {
-            if (!makePdf) throw Object.assign(new Error('PDF renderer chưa sẵn sàng'), { status: 503, code: 'PDF_UNAVAILABLE' });
-            const frozen = JSON.parse(snapshotJson);
-            const output = await engine.renderSnapshot(frozen);
-            const parts = (output.worships || []).map((w) => engine.html(w.lshtml)).filter(Boolean);
-            if (!parts.length) throw Object.assign(new Error('Không có trang nào để in'), { status: 422, code: 'RENDER_FAILED' });
-            const html = parts.join('<div style="page-break-before:always"></div>');
-            const r = await makePdf(html, { paper: paper || 'A3s' });
-            return { pdf: r.pdf || r.buf || r, pages: parts.length };
-        },
-    });
+    // PDF hàng loạt là tệp xuất ra, không tạo job in vật lý.
+    const batchQueue = createBatchQueue({ db: db.db, dataDir, freeze: freezePrint, renderPdf: renderFrozen });
     batchQueue.recover().then(() => batchQueue.start()).catch((e) => app.log.error(e));
 
     const batchSchema = {
@@ -1231,7 +1095,7 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         additionalProperties: false,
         properties: {
             templateId: { type: 'integer' },
-            householdIds: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 500 },
+            householdIds: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
             lang: { type: 'string', enum: ['qn', 'nom', 'songngu'] },
             paper: { type: 'string', enum: ['A4', 'A3', 'A3s', 'long', 'super_long', 'A2'] },
             copies: { type: 'integer', minimum: 1, maximum: 20 },
@@ -1272,12 +1136,26 @@ export function buildApp({ db, engine, jwtSecret, logger = false, makePdf = null
         }
     });
 
-    app.get('/v1/print/batches/:id', { preHandler: authenticate }, async (req, reply) => {
+    app.get('/v1/print/batches/:id', {
+        preHandler: authenticate,
+        schema: {
+            querystring: {
+                type: 'object',
+                properties: {
+                    status: { type: 'string' },
+                    limit: { type: 'integer', minimum: 1, maximum: 200 },
+                    offset: { type: 'integer', minimum: 0 },
+                },
+            },
+        },
+    }, async (req, reply) => {
         try {
             return await batchQueue.get({
                 tenantId: req.user.tenantId,
                 id: req.params.id,
-                itemStatus: req.query?.status || '',
+                itemStatus: req.query.status || '',
+                limit: req.query.limit,
+                offset: req.query.offset,
             });
         } catch (err) {
             return fail(reply, err.status || 500, err.code || 'INTERNAL', err.message);

@@ -226,7 +226,7 @@ test('P2.3 E2E: sửa dữ liệu + sửa chữ trên sớ -> preview/PDF/job d�
         assert.equal(job.status, 'queued');
         assert.match(job.contentSha256, /^[0-9a-f]{64}$/);
 
-        const first = await call('GET', `/v1/print/jobs/${jobId}/pdf`, null, { 'x-agent-token': 'e2e-agent', 'x-agent-tenant': 'legacy', 'x-agent-id': 'e2e' });
+        const first = await call('GET', `/v1/print/jobs/${jobId}/pdf`, null);
         assert.equal(first.statusCode, 200);
         // PDF do Chrome sinh có CreationDate/ID riêng nên so byte là sai; đóng băng nội dung
         // phải so ở lớp HTML mà job dùng để render (makePdf nhận chính html đó).
@@ -237,7 +237,7 @@ test('P2.3 E2E: sửa dữ liệu + sửa chữ trên sớ -> preview/PDF/job d�
         assert.equal(patched.statusCode, 200);
         personRev = json(patched).rev;
 
-        const second = await call('GET', `/v1/print/jobs/${jobId}/pdf`, null, { 'x-agent-token': 'e2e-agent', 'x-agent-tenant': 'legacy', 'x-agent-id': 'e2e' });
+        const second = await call('GET', `/v1/print/jobs/${jobId}/pdf`, null);
         assert.equal(second.statusCode, 200);
         assert.equal(sha(seen.at(-1)), jobHtmlSha, 'job đã tạo phải render đúng nội dung đã xác nhận');
 
@@ -246,9 +246,8 @@ test('P2.3 E2E: sửa dữ liệu + sửa chữ trên sớ -> preview/PDF/job d�
         assert.equal(created2.statusCode, 201);
         assert.notEqual(json(created2).contentSha256, job.contentSha256, 'nội dung job mới phải khác job cũ sau khi sửa nguồn');
 
-        const reported = await call('POST', `/v1/print/jobs/${jobId}/result`, { ok: true, dryRun: false, pages: 1 }, { 'x-agent-token': 'e2e-agent', 'x-agent-tenant': 'legacy', 'x-agent-id': 'e2e' });
-        assert.equal(reported.statusCode, 200);
-        assert.equal(json(reported).status, 'printed');
+        // Claim/sweep/đối soát của agent được kiểm riêng bằng tests/print/agent.test.mjs.
+        assert.equal((await call('GET', `/v1/print/jobs/${jobId}`)).statusCode, 200);
     });
 
     await t.test('xoá override -> bản render trở lại như cũ', async () => {

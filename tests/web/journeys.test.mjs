@@ -228,24 +228,23 @@ test('Journey 4: tạo lệnh in từ UI -> agent nhận -> UI cập nhật tr�
     assert.match(await page.textContent('#jb-list'), /Đang chờ|chờ/i, 'job mới phải ở trạng thái chờ');
 
     // Agent thật (token riêng, tenant riêng) nhận job.
-    const claim = await fetch(`${baseUrl}/v1/print/agent/claim`, {
-        method: 'POST',
-        headers: { 'x-agent-token': AGENT_TOKEN, 'x-agent-tenant': tenantId, 'x-agent-id': 'p3-test' },
-    });
+    const agent = {
+        'x-agent-token': AGENT_TOKEN, 'x-agent-tenant': tenantId, 'x-agent-id': 'p3-test', 'x-agent-protocol': '2',
+    };
+    const claim = await fetch(`${baseUrl}/v1/print/agent/claim`, { method: 'POST', headers: agent });
     assert.equal(claim.status, 200);
     const job = await claim.json();
     assert.ok(job.id, 'agent phải nhận được job của đúng tenant');
 
-    const pdf = await fetch(`${baseUrl}/v1/print/jobs/${job.id}/pdf`, {
-        headers: { 'x-agent-token': AGENT_TOKEN, 'x-agent-tenant': tenantId },
-    });
+    const lease = { ...agent, 'x-claim-token': job.claimToken };
+    const pdf = await fetch(`${baseUrl}/v1/print/jobs/${job.id}/pdf`, { headers: lease });
     assert.equal(pdf.status, 200);
     const bytes = Buffer.from(await pdf.arrayBuffer());
     assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
 
     const res = await fetch(`${baseUrl}/v1/print/jobs/${job.id}/result`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-agent-token': AGENT_TOKEN, 'x-agent-tenant': tenantId },
+        headers: { ...lease, 'content-type': 'application/json' },
         body: JSON.stringify({ ok: true, pages: 1, dryRun: true }),
     });
     assert.equal(res.status, 200);

@@ -1,9 +1,8 @@
 /**
  * Print agent (Windows): nhận job in từ API, tải PDF, đẩy sang máy in LAN.
  *
- * Thiết kế: polling + claim nguyên tử (`status: queued -> claimed`), không WebSocket —
- * ít trạng thái hơn, agent chết vẫn không mất job (job nằm ở Mongo, có `claimedAt` để
- * phát hiện job treo khi cần).
+ * Claim theo lease, xin quyền gửi máy in trước khi gọi PrintTo. Trạng thái sau PrintTo
+ * cần người vận hành đối soát vì Windows chưa xác nhận giấy đã ra.
  *
  * Chế độ:
  *   --dry-run   không in thật: ghi PDF + file job JSON vào --out (dùng để nghiệm thu)
@@ -15,6 +14,8 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
@@ -39,67 +40,88 @@ export function parseArgs(argv) {
     return out;
 }
 
-const agentHeaders = (token, tenant) => ({ 'x-agent-token': token, 'x-agent-tenant': tenant });
+const processId = `${hostname().slice(0, 64)}:${randomUUID()}`;
 
-/** Đẩy file sang máy in qua driver Windows (PrintTo). Không dùng printer.dll (chưa dịch ngược). */
+/** Đẩy file sang máy in qua driver Windows (PrintTo). */
 export async function printTo(file, printer) {
-    if (!printer) throw new Error('chưa cấu hình --printer (tên máy in Windows)');
+    if (!printer || /["\r\n]/.test(printer)) throw new Error('Tên máy in Windows không hợp lệ');
     await execFileAsync('powershell.exe', [
         '-NoProfile', '-NonInteractive', '-Command',
-        `Start-Process -FilePath "${file}" -Verb PrintTo -ArgumentList '"${printer}"' -Wait`,
-    ], { timeout: 120000 });
+        `$ErrorActionPreference = "Stop"; Start-Process -FilePath $env:VLS_PRINT_FILE -Verb PrintTo -ArgumentList ('"' + $env:VLS_PRINT_DEVICE + '"') -Wait`,
+    ], {
+        timeout: 120000,
+        env: { ...process.env, VLS_PRINT_FILE: file, VLS_PRINT_DEVICE: printer },
+    });
 }
 
-/**
- * Xử lý tối đa 1 job. Trả về job đã xử lý, hoặc null nếu hàng đợi rỗng.
- * @returns {Promise<{id:string,paper:string,printer:string,bytes:number,dryRun:boolean,file:string}|null>}
- */
 export async function processOne({ api, token, tenant, out, dryRun, printer }, fetchImpl = fetch) {
-    const claimRes = await fetchImpl(`${api}/v1/print/agent/claim`, { method: 'POST', headers: agentHeaders(token, tenant) });
+    const headers = {
+        'x-agent-token': token,
+        'x-agent-tenant': tenant,
+        'x-agent-id': processId,
+        'x-agent-protocol': '2',
+        ...(printer ? { 'x-agent-printer': encodeURIComponent(printer) } : {}),
+    };
+    const claimRes = await fetchImpl(`${api}/v1/print/agent/claim`, {
+        method: 'POST', headers, signal: AbortSignal.timeout(15_000),
+    });
     if (claimRes.status === 204) return null;
     if (!claimRes.ok) throw new Error(`claim thất bại: HTTP ${claimRes.status} ${await claimRes.text()}`);
     const job = await claimRes.json();
-
-    try {
-        const pdfRes = await fetchImpl(`${api}/v1/print/jobs/${job.id}/pdf`, { headers: agentHeaders(token, tenant) });
-        if (!pdfRes.ok) throw new Error(`tải PDF thất bại: HTTP ${pdfRes.status}`);
-        const pdf = Buffer.from(await pdfRes.arrayBuffer());
-
-        const name = `job-${job.id}`;
-        const file = path.join(out, `${name}.pdf`);
-        await fs.writeFile(file, pdf);
-
-        if (dryRun) {
-            // dry-run = job giả lập: chứng minh đã lấy đúng PDF + đúng khổ, không đụng máy in.
-            await fs.writeFile(path.join(out, `${name}.json`), JSON.stringify({
-                jobId: job.id,
-                templateId: job.templateId,
-                householdId: job.householdId,
-                paper: job.paper,
-                printer: printer || job.printer || null,
-                bytes: pdf.length,
-                magic: pdf.subarray(0, 4).toString('latin1'),
-                dryRun: true,
-                at: new Date().toISOString(),
-            }, null, 2), 'utf8');
-        } else {
-            await printTo(file, printer || job.printer);
-        }
-
-        const pages = job.pages || null;
-        await fetchImpl(`${api}/v1/print/jobs/${job.id}/result`, {
-            method: 'POST',
-            headers: { ...agentHeaders(token, tenant), 'content-type': 'application/json' },
-            body: JSON.stringify(dryRun ? { ok: true, pages, dryRun: true } : { ok: true, pages }),
+    if (!job.claimToken) throw new Error('API chưa hỗ trợ lease cho print agent');
+    const url = `${api}/v1/print/jobs/${job.id}`;
+    const claimHeaders = { ...headers, 'x-claim-token': job.claimToken };
+    const call = async (operation, { method = 'POST', body, timeout = 15_000 } = {}) => {
+        const response = await fetchImpl(`${url}/${operation}`, {
+            method,
+            headers: body ? { ...claimHeaders, 'content-type': 'application/json' } : claimHeaders,
+            body: body ? JSON.stringify(body) : undefined,
+            signal: AbortSignal.timeout(timeout),
         });
-        return { id: job.id, paper: job.paper, printer: printer || job.printer || null, bytes: pdf.length, dryRun, file };
-    } catch (err) {
-        await fetchImpl(`${api}/v1/print/jobs/${job.id}/result`, {
-            method: 'POST',
-            headers: { ...agentHeaders(token, tenant), 'content-type': 'application/json' },
-            body: JSON.stringify({ ok: false, error: String(err.message || err) }),
-        }).catch(() => {});
-        throw err;
+        if (!response.ok) throw new Error(`${operation} thất bại: HTTP ${response.status}`);
+        return response;
+    };
+    const heartbeat = setInterval(() => call('heartbeat').catch(() => {}), 25_000);
+    heartbeat.unref();
+    const device = job.printer || printer || '';
+    const name = `job-${job.id}`;
+    const file = path.join(out, `${name}.pdf`);
+    const copies = job.copies || 1;
+    let pdf;
+    try {
+        try {
+            const response = await call('pdf', { method: 'GET', timeout: 95_000 });
+            pdf = Buffer.from(await response.arrayBuffer());
+            await fs.writeFile(file, pdf);
+            if (dryRun) {
+                await fs.writeFile(path.join(out, `${name}.json`), JSON.stringify({
+                    jobId: job.id,
+                    templateId: job.templateId,
+                    householdId: job.householdId,
+                    paper: job.paper,
+                    printer: device || null,
+                    copies,
+                    bytes: pdf.length,
+                    magic: pdf.subarray(0, 4).toString('latin1'),
+                    dryRun: true,
+                    at: new Date().toISOString(),
+                }, null, 2), 'utf8');
+            } else {
+                if (!device || /["\r\n]/.test(device)) throw new Error('Tên máy in Windows không hợp lệ');
+                await call('spool');
+                for (let i = 0; i < copies; i++) {
+                    if (i > 0) await call('heartbeat');
+                    await printTo(file, device);
+                }
+            }
+        } catch (err) {
+            await call('result', { body: { ok: false, dryRun, error: String(err.message || err).slice(0, 2000) } }).catch(() => {});
+            throw err;
+        }
+        await call('result', { body: { ok: true, dryRun } });
+        return { id: job.id, paper: job.paper, printer: device || null, bytes: pdf.length, dryRun, file };
+    } finally {
+        clearInterval(heartbeat);
     }
 }
 
@@ -114,13 +136,15 @@ export async function main(argv = process.argv.slice(2)) {
     await fs.mkdir(opts.out, { recursive: true });
 
     for (;;) {
-        const done = await processOne(opts);
-        if (done) console.log(`job ${done.id}: ${done.dryRun ? 'simulated (dry-run, KHÔNG in giấy)' : 'printed'} ${done.bytes} byte -> ${done.file}`);
-        else if (opts.once) {
-            console.log('hàng đợi rỗng');
-            return 0;
+        try {
+            const done = await processOne(opts);
+            if (done) console.log(`job ${done.id}: ${done.dryRun ? 'simulated' : 'spooled-unknown'} ${done.bytes} byte -> ${done.file}`);
+            else if (opts.once) console.log('hàng đợi rỗng');
+            if (opts.once) return 0;
+        } catch (err) {
+            if (opts.once) throw err;
+            console.error('PRINT JOB FAILED:', err.message);
         }
-        if (opts.once) return 0;
         await sleep(opts.intervalMs);
     }
 }

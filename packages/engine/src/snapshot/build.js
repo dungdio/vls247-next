@@ -24,9 +24,9 @@ export const SNAPSHOT_VERSION = 1;
  */
 const cellsRT = (cells, lang) => formatCellsCRT(structuredClone(decode(cells) || {}), lang);
 
-const renderOptions = ({ lang = 'songngu', isPreview = false, cells = null } = {}) => ({
+const renderOptions = ({ lang = 'songngu', isPreview = false, cells = null, printLayout } = {}) => ({
     cellsConfigRT: cellsRT(cells, lang),
-    groupPrintingConfig: {},
+    groupPrintingConfig: { printLayout },
     isPreview,
 });
 
@@ -54,6 +54,7 @@ export const buildSnapshot = async ({
     lang = 'songngu',
     isPreview = false,
     cells = null,
+    printLayout,
 } = {}) => {
     if (longsoId === undefined || longsoId === null) throw new Error('buildSnapshot: thiếu longsoId');
     if (familyId === undefined || familyId === null) throw new Error('buildSnapshot: thiếu familyId');
@@ -62,7 +63,7 @@ export const buildSnapshot = async ({
     const restore = setLoaders(loaders);
     let output;
     try {
-        const opts = renderOptions({ lang, isPreview, cells });
+        const opts = renderOptions({ lang, isPreview, cells, printLayout });
         output = await renderLongso(longsoId, familyId, opts.cellsConfigRT, opts.groupPrintingConfig, opts.isPreview);
     } finally {
         restore();
@@ -76,6 +77,7 @@ export const buildSnapshot = async ({
             lang,
             cells: encode(cells || {}),
             records,
+            ...(printLayout ? { printLayout } : {}),
         },
         output: pickOutput(output),
     };
