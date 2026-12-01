@@ -9,15 +9,15 @@ Cập nhật: 2026-12-01. Nguyên tắc: **DSH không mở thêm quyền ghi hay
 | Kênh | Trạng thái | Quyền |
 |---|---|---|
 | **GitHub repo** `github.com/dungdio/vls247-next` | **PUBLIC** (kiểm tra bằng request ẩn danh → HTTP 200) | ChatGPT đọc **toàn bộ code + tài liệu** không cần cấu hình gì |
-| **DSH Advisor MCP** (`C:\Users\THHTP\.dsh\dsh-advisor-mcp`, v0.2.0) | đang chạy, có tunnel cloudflared | **read-only**, 8 tool, phạm vi 3 root (`vls_docs`, `vls_web`, `workspace: D:\Programs\DSH Desktop`) |
+| **DSH Advisor MCP** (`C:\Users\THHTP\.dsh\dsh-advisor-mcp`, v0.2.0) | đang chạy, có tunnel cloudflared | **read-only**, 8 tool, phạm vi **4 root** (`vls_repo` = cả repo, `vls_docs`, `vls_web`, `workspace`) |
 | Ghi file / chạy lệnh trên máy này | **không mở cho bất kỳ ai ngoài DSH** | — |
 
 ### Advisor cung cấp gì (đã đọc `policy.json`)
 
 Tool: `dsh_workspace_info`, `dsh_list_files`, `dsh_search_files`, `dsh_read_file`, `dsh_read_image`, `dsh_list_sessions`, `dsh_search_history`, `dsh_read_session`.
 
-- Root hiện tại chỉ có `vls_docs` (docs) và `vls_web` (packages/web) → **ChatGPT chưa đọc được `packages/api`, `packages/engine` qua Advisor**.
-- `deny` đã chặn `.env*`, `*.pem|key|pfx`, `id_rsa*`, `.credentials.yaml`, `.oauth.json`, `.pairing.txt`.
+- Root **`vls_repo` = `C:/Users/THHTP/vls247-next`** đã thêm → ChatGPT đọc được `packages/api`, `packages/engine`, `tests`, `scripts` qua Advisor (kiểm chứng: `vls_repo:packages/api/src/app.mjs`, `vls_repo:packages/engine/entry.js`, `vls_repo:tests/api/api.test.mjs` đọc thành công; `vls_repo:../secrets.txt` → `OUTSIDE_ROOT`).
+- `deny` chặn `.env*`, `*.pem|key|pfx`, `id_rsa*`, `.credentials.yaml`, `.oauth.json`, `.pairing.txt`, và `**/var/**` (log/pid cục bộ).
 - Giới hạn: file ≤ 2 000 000 B, ảnh ≤ 8 000 000 B, trích xuất ≤ 200 000 ký tự.
 - `state.json` đang **stale** (ghi PID/URL cũ); port thật khác — xem `07-NEXT-ACTIONS.md` #2.
 
@@ -60,26 +60,26 @@ Nếu vẫn muốn, tối thiểu phải:
 
 **Khuyến nghị:** giữ read-only + PR. Chỉ mở ghi khi user ngồi trước máy và chấp nhận rủi ro bằng văn bản.
 
-## 5. Advisor: thêm root để ChatGPT đọc cả repo (việc nhỏ, an toàn)
+## 5. Advisor: root đọc cả repo (**đã thực hiện**, 2026-12-01)
 
-Hiện Advisor chỉ thấy `docs/` và `packages/web/`. Để ChatGPT đọc được API/engine qua Advisor, thêm root:
+`policy.json` → `roots` đã có thêm:
 
 ```jsonc
-// C:\Users\THHTP\.dsh\dsh-advisor-mcp\policy.json  → roots
 "vls_repo": "C:/Users/THHTP/vls247-next"
 ```
 
-Sau đó khởi động lại Advisor và kiểm tra bằng `dsh_workspace_info`.
+và `deny` thêm `**/var/**`. Không cần restart: `files.mjs:91` gọi `loadPolicy()` trong mỗi lần gọi tool nên policy có hiệu lực ngay.
 
-- Vẫn read-only; `deny` giữ nguyên (đã chặn secret).
-- **Chưa thực hiện** — chờ user duyệt, vì đây là thay đổi cấu hình bảo mật (dù chỉ mở rộng phạm vi đọc trong repo dự án).
-- Lưu ý: `vls_repo` bao trùm `vls_docs`/`vls_web`; có thể bỏ 2 root cũ cho gọn.
+- Vẫn **read-only**: 8 tool hiện có không có tool ghi file hay chạy lệnh; `deny` giữ nguyên + chặn `var/`.
+- Đã kiểm chứng thực tế (§1): đọc được API/engine/tests/docs, chặn `../` (`OUTSIDE_ROOT`) và file secret (`NOT_FOUND`).
+- `vls_repo` bao trùm `vls_docs`/`vls_web`; 2 root cũ để nguyên, không ảnh hưởng.
+- **Chưa mở** bất kỳ quyền ghi/thực thi nào — việc đó vẫn là câu hỏi Q8 trong `04-DECISIONS.md`, chỉ user được quyết.
 
 ## 6. Tóm tắt: ChatGPT làm được gì ngay hôm nay
 
 | Việc | Được? | Cách |
 |---|---|---|
-| Đọc toàn bộ code + tài liệu | ✅ | repo public, hoặc Advisor (chỉ docs/web) |
+| Đọc toàn bộ code + tài liệu | ✅ | repo public, hoặc Advisor (root `vls_repo`, đã mở) |
 | Đọc lịch sử commit, diff | ✅ | GitHub |
 | Đề xuất/sửa code | ✅ | PR trên GitHub (không chạy được trên máy) |
 | Chạy test | ❌ | phải user chạy, hoặc thêm CI (§3) |
