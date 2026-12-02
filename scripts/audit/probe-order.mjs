@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /** Kiểm tra phụ thuộc thứ tự: render cùng một mẫu trước/sau mẫu khác trong CÙNG tiến trình. */
 import { createHash } from 'node:crypto';
 import path from 'node:path';

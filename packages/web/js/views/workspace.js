@@ -10,6 +10,7 @@
  */
 
 import { households as HH, persons as PERSONS, templates as TPL, render as RENDER, dict as DICT, batches as BATCH } from '../api.js';
+import { setLeaveGuard, armUnloadGuard } from '../nav.js';
 import { esc, toast, skeleton, errorBox, retryBtn, downloadBlob, busy, debounce, nameOf, openSheet } from '../ui.js';
 
 const PAPER = ['A3s', 'A2', 'A3', 'long', 'super_long'];
@@ -63,7 +64,7 @@ const fmtDate = (iso, withTime = false) => {
         : d.toLocaleDateString('vi-VN');
 };
 
-export async function mountWorkspace({ params, main, setTitle, setActions }) {
+export async function mountWorkspace({ params, main, setTitle, setActions, replaceRoute = (hash) => history.replaceState(null, '', hash) }) {
     const state = {
         hhId: params[0] || '',
         templateId: store.get(K_TEMPLATE, ''),
@@ -397,8 +398,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 if (numeric) value = String(value).replace(/\D+/g, '').slice(0, 4);
                 const before = bodyForPerson(p, field, displayValue(p, field));
                 const body = bodyForPerson(p, field, value);
-                if (JSON.stringify(before) === JSON.stringify(body)) return;
-                scheduleSave(`p:${p.id}:${field}`, { kind: 'person', id: p.id, before, body });
+                scheduleSave(`${p.id}:${field}`, { kind: 'person', id: p.id, field, before, body });
             };
             el.addEventListener(bool || sel === '#p-gender' || sel === '#p-xungho' ? 'change' : 'blur', commit);
             if (!bool && sel !== '#p-gender' && sel !== '#p-xungho') el.addEventListener('change', commit);
@@ -498,19 +498,22 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             paintBar();
         };
 
+        const initialOverride = HH.override(hhId, templateId);
+        let initialized = false;
         const load = async (q = '') => {
             const mySeq = ++seq;
             listBox.innerHTML = skeleton(6);
             try {
                 const [insp, ov] = await Promise.all([
                     HH.cells(hhId, templateId, { lang, q }),
-                    mySeq === 1 ? HH.override(hhId, templateId) : Promise.resolve(null),
+                    initialized ? Promise.resolve(null) : initialOverride,
                 ]);
                 if (mySeq !== seq || !sheet.isConnected) return;
-                if (ov) {
-                    base = ov.cells || {};
+                if (!initialized) {
+                    initialized = true;
+                    base = ov?.cells || {};
                     draft = JSON.parse(JSON.stringify(base));
-                    rev = ov.rev || 0;
+                    rev = ov?.rev || 0;
                 }
                 const w = (insp.worships || []).find((x) => x.lang === lang) || (insp.worships || [])[0];
                 editable = !!w?.editable;
@@ -536,10 +539,10 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             const idx = cell.dataset.idx;
             const value = e.target.value;
             const orig = rowsByVal.get(String(idx)) || { qn: '', nom: '' };
-            const patch = face === 'qn' ? { qn: value, nom: orig.nom } : { nom: value, qn: orig.qn };
-            const unchanged = patch.qn === orig.qn && patch.nom === orig.nom && !base[idx];
-            if (unchanged) delete draft[idx];
-            else draft[idx] = entryFor(idx, patch);
+            const entry = entryFor(idx, { [face]: value });
+            const after = entry.content.update.after;
+            if (!base[idx] && Object.entries(after).every(([key, next]) => next === orig[key])) delete draft[idx];
+            else draft[idx] = entry;
             cell.classList.toggle('is-edited', !!draft[idx]);
             paintBar();
         });
@@ -560,9 +563,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                     renderPreview({ force: true });
                 } catch (err) {
                     if (err?.status === 409 || /CONFLICT/i.test(err?.message || '')) {
-                        toast('Bản sửa đã bị thay đổi ở nơi khác — tải lại', 'err');
-                        seq = 0;
-                        await load(qBox.value.trim());
+                        toast('Bản sớ đã đổi ở nơi khác. Chữ bạn vừa nhập vẫn còn trong cửa sổ này. Mở lại để lấy bản mới.', 'err');
                     } else {
                         toast(err?.message || 'Không lưu được', 'err');
                     }
@@ -676,13 +677,16 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             const act = e.target.closest('[data-act]');
             if (act) {
                 try {
-                    paint(await BATCH.action(batchId, act.dataset.act));
+                    const result = await BATCH.action(batchId, act.dataset.act);
+                    paint(result.batch || result);
+                    stop();
+                    if (!['done', 'done_with_errors', 'cancelled'].includes((result.batch || result).status)) timer = setInterval(poll, 800);
                 } catch (err) {
                     toast(err?.message || 'Không đổi được trạng thái', 'err');
                 }
                 return;
             }
-            if (e.target.closest('#b-start')) {
+            if (e.target.closest('#b-start') && !batchId) {
                 const btn = sheet.querySelector('#b-start');
                 const templateId = Number(sheet.querySelector('#b-tpl').value);
                 const paper = sheet.querySelector('#b-paper').value;
@@ -690,6 +694,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                     try {
                         const created = await BATCH.create({ templateId, householdIds: ids, paper });
                         batchId = created.id;
+                        btn.hidden = true;
                         box.hidden = false;
                         box.innerHTML = `<p class="small muted">Đã tạo lượt xuất ${created.total} lá…</p>`;
                         paint(await BATCH.get(batchId));
@@ -796,7 +801,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const pollDetail = async (id) => {
             if (!sheet.isConnected || !detail.isConnected) return stop();
             try {
-                paintDetail(await BATCH.get(id));
+                const response = await BATCH.get(id);
+                if (openId === id && sheet.open) paintDetail(response);
             } catch (err) {
                 stop();
                 toast(err?.message || 'Không đọc được lượt xuất', 'err');
@@ -871,7 +877,9 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             const act = e.target.closest('[data-act]');
             if (act && openId) {
                 try {
-                    paintDetail(await BATCH.action(openId, act.dataset.act));
+                    const id = openId;
+                    const result = await BATCH.action(id, act.dataset.act);
+                    if (id === openId) paintDetail(result.batch || result);
                     await loadList();
                 } catch (err) {
                     toast(err?.message || 'Không đổi được trạng thái', 'err');
@@ -907,20 +915,21 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         if (!el) return;
         el.textContent = text;
         el.className = `ws-save ${kind}`;
+        midBody.querySelector('#ws-save-actions').hidden = kind !== 'err';
     };
 
-    const saveState = { pending: new Map(), timer: null, undo: [], redo: [] };
+    const saveState = { pending: new Map(), timer: null, inFlight: null, undo: [], redo: [] };
 
     const personOf = (id) => state.persons.find((p) => String(p.id) === String(id));
 
     const bodyForPerson = (p, field, value) => {
         if (field === 'fullName') return { fullName: value };
-        if (field === 'year') return { dob: { day: p.dob?.day || '00', month: p.dob?.month || '00', year: value } };
+        if (field === 'year') return { dob: { day: p.dob?.day || '00', month: p.dob?.month || '00', year: value || '0000' } };
         if (field === 'day') return { dob: { day: value, month: p.dob?.month || '00', year: p.dob?.year || '0000' } };
         if (field === 'month') return { dob: { day: p.dob?.day || '00', month: value, year: p.dob?.year || '0000' } };
         if (field === 'gioiTinhId') return { gioiTinhId: value || null };
         if (field === 'xungHoId') return { xungHoId: value || null };
-        if (field === 'tuoiChuoc') return { tuoiChuoc: value === '' || value === null ? null : Number(value) };
+        if (field === 'tuoiChuoc') return { tuoiChuoc: Number(value || 0) };
         if (field === 'isHead') return { isHead: !!value };
         if (field === 'printable') return { printable: !!value };
         return { [field]: value };
@@ -962,6 +971,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 p.tuoiChuoc = body.tuoiChuoc;
             } else if (k === 'isHead') {
                 p.isHead = !!body.isHead;
+                if (p.isHead) state.persons.filter((other) => other !== p).forEach((other) => { other.isHead = false; });
             } else if (k === 'printable') {
                 p.printable = !!body.printable;
             }
@@ -969,50 +979,112 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         return out;
     };
 
-    const flushSaves = async () => {
-        const jobs = [...saveState.pending.values()];
-        saveState.pending.clear();
+    const hasUnsaved = () => saveState.pending.size > 0 || !!saveState.inFlight;
+    setLeaveGuard(() => hasUnsaved() ? 'Bàn làm việc còn thay đổi chưa lưu' : null);
+
+    const sendPendingSaves = async () => {
+        const jobs = [...saveState.pending].filter(([, job]) => !job.error);
         if (!jobs.length) return;
         setSave('Đang lưu…', 'busy');
-        let failed = 0;
-        for (const job of jobs) {
+        for (const [key, job] of jobs) {
+            // Một lần gõ mới có thể thay thế job đang chờ hoặc đang gửi.
+            if (saveState.pending.get(key) !== job) continue;
             try {
+                let before;
+                let body = job.body;
                 if (job.kind === 'person') {
-                    await applyPatch(job.id, job.body);
-                    saveState.undo.push({ kind: 'person', id: job.id, before: job.before, after: job.body });
-                    saveState.redo.length = 0;
-                } else if (job.kind === 'hh') {
-                    const out = await HH.update(state.hhId, job.body);
-                    state.hh = { ...state.hh, ...out };
-                    saveState.undo.push({ kind: 'hh', before: job.before, after: job.body });
-                    saveState.redo.length = 0;
-                } else if (job.kind === 'cere') {
-                    const out = await HH.saveCeremony(state.hhId, { ...job.body, rev: state.ceremony?.rev || 0 });
-                    state.ceremony = out;
-                    saveState.undo.push({ kind: 'cere', before: job.before, after: job.body });
-                    saveState.redo.length = 0;
+                    const person = personOf(job.id);
+                    before = person ? bodyForPerson(person, job.field, displayValue(person, job.field)) : job.before;
+                    if (person && job.field === 'year') body = bodyForPerson(person, 'year', job.body.dob.year);
+                    await applyPatch(job.id, body);
+                } else {
+                    const current = job.kind === 'hh' ? state.hh : state.ceremony;
+                    before = Object.fromEntries(Object.keys(body).map((field) => [field, current?.[field] ?? job.before[field]]));
+                    if (job.kind === 'hh') state.hh = { ...state.hh, ...await HH.update(job.hhId, body) };
+                    else state.ceremony = await HH.saveCeremony(job.hhId, { ...body, rev: state.ceremony?.rev || 0 });
                 }
+
+                if (saveState.pending.get(key) === job) saveState.pending.delete(key);
+                saveState.undo.push({ kind: job.kind, id: job.id, before, after: body });
+                if (saveState.undo.length > 60) saveState.undo.shift();
+                saveState.redo.length = 0;
             } catch (err) {
-                failed++;
-                if (err?.status === 409 || err?.code === 'CONFLICT') {
-                    toast('Dữ liệu đã bị thay đổi ở nơi khác — đang tải lại', 'warn');
-                    await loadHousehold(state.hhId);
-                    return;
-                }
-                toast(`Không lưu được: ${err?.message || 'lỗi'}`, 'err');
+                const latest = saveState.pending.get(key);
+                if (latest) latest.error = err;
+                const conflict = err?.status === 409 || err?.code === 'CONFLICT';
+                toast(conflict ? 'Dữ liệu đã bị thay đổi ở nơi khác. Bản sửa của bạn vẫn còn.' :
+                    `Chưa lưu được: ${err?.message || 'lỗi'}`, 'err');
             }
         }
-        if (saveState.undo.length > 60) saveState.undo.shift();
-        if (failed) setSave(`Lỗi lưu · ${failed} thay đổi chưa gửi`, 'err');
-        else setSave(`Đã lưu ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`, 'ok');
-        schedulePreviewRefresh();
+        if (!saveState.pending.size) {
+            setSave(`Đã lưu ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`, 'ok');
+            schedulePreviewRefresh();
+        } else if ([...saveState.pending.values()].some((job) => job.error)) {
+            setSave(`Còn ${saveState.pending.size} thay đổi chưa lưu`, 'err');
+        }
+    };
+
+    const drainSaves = async () => {
+        clearTimeout(saveState.timer);
+        while (saveState.inFlight || [...saveState.pending.values()].some((job) => !job.error)) {
+            if (!saveState.inFlight) {
+                saveState.inFlight = sendPendingSaves().finally(() => {
+                    saveState.inFlight = null;
+                    if (root.isConnected) armUnloadGuard(hasUnsaved());
+                });
+            }
+            await saveState.inFlight;
+        }
+        return !saveState.pending.size;
     };
 
     const scheduleSave = (key, job) => {
-        saveState.pending.set(key, job);
-        setSave('Chưa lưu…', 'dirty');
+        const queued = saveState.pending.get(key);
+        if (queued && JSON.stringify(queued.body) === JSON.stringify(job.body)) return;
+        if (!queued && JSON.stringify(job.before) === JSON.stringify(job.body)) return;
+        saveState.pending.set(key, { ...job, hhId: state.hhId, error: queued?.error });
+        armUnloadGuard(true);
+        setSave('Chưa lưu…', queued?.error ? 'err' : 'dirty');
         clearTimeout(saveState.timer);
-        saveState.timer = setTimeout(flushSaves, 700);
+        saveState.timer = setTimeout(drainSaves, 700);
+    };
+
+    const retrySaves = async () => {
+        if (midBody.inert) return;
+        midBody.inert = true;
+        try {
+            await drainSaves();
+            const jobs = [...saveState.pending.values()];
+            const conflicts = jobs.filter((job) => job.error?.status === 409 || job.error?.code === 'CONFLICT');
+            if (conflicts.length) {
+                if (!window.confirm('Dữ liệu đã thay đổi ở nơi khác. Áp dụng lại các trường bạn vừa sửa lên dữ liệu mới nhất?')) return;
+                if (conflicts.some((job) => job.kind === 'person')) {
+                    const { items } = await HH.persons(state.hhId);
+                    state.persons = items || [];
+                }
+                if (conflicts.some((job) => job.kind === 'cere')) state.ceremony = await HH.ceremony(state.hhId);
+            }
+            for (const job of jobs) delete job.error;
+            if (await drainSaves()) paintMid(true);
+        } catch (err) {
+            toast(err?.message || 'Không tải được dữ liệu mới nhất', 'err');
+        } finally {
+            midBody.inert = false;
+        }
+    };
+
+    const discardSaves = async () => {
+        if (midBody.inert || !window.confirm('Bỏ các thay đổi chưa lưu của hộ này?')) return;
+        midBody.inert = true;
+        try {
+            await saveState.inFlight;
+            saveState.pending.clear();
+            clearTimeout(saveState.timer);
+            armUnloadGuard(false);
+            await loadHousehold(state.hhId);
+        } finally {
+            midBody.inert = false;
+        }
     };
 
     let previewTimer = null;
@@ -1028,6 +1100,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             return;
         }
         const prev = entry.before;
+        midBody.inert = true;
         try {
             if (entry.kind === 'person') await applyPatch(entry.id, prev);
             else if (entry.kind === 'cere') {
@@ -1041,13 +1114,17 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             setSave('Đã hoàn tác', 'ok');
             schedulePreviewRefresh();
         } catch (err) {
+            saveState.undo.push(entry);
             toast(`Không hoàn tác được: ${err?.message || 'lỗi'}`, 'err');
+        } finally {
+            midBody.inert = false;
         }
     };
 
     const redoLast = async () => {
         const entry = saveState.redo.pop();
         if (!entry) return;
+        midBody.inert = true;
         try {
             if (entry.kind === 'person') await applyPatch(entry.id, entry.after);
             else if (entry.kind === 'cere') {
@@ -1061,11 +1138,14 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             setSave('Đã làm lại', 'ok');
             schedulePreviewRefresh();
         } catch (err) {
+            saveState.redo.push(entry);
             toast(`Không làm lại được: ${err?.message || 'lỗi'}`, 'err');
+        } finally {
+            midBody.inert = false;
         }
     };
 
-    const paintMid = () => {
+    const paintMid = (saved = false) => {
         if (!state.hh) {
             midBody.innerHTML = `<div class="ws-hint small muted">Chọn một hộ để xem thông tin.</div>`;
             return;
@@ -1084,7 +1164,11 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                      placeholder="Tên hộ (vd: Hộ bà Nguyễn Thị A)" autocomplete="off" />
             </label>
             <div class="ws-save-row">
-              <span class="ws-save" id="ws-save"></span>
+              <span class="ws-save" id="ws-save" role="status"></span>
+              <span id="ws-save-actions" hidden>
+                <button class="btn btn-sm" id="ws-save-retry" type="button">Thử lưu lại</button>
+                <button class="btn btn-sm btn-ghost" id="ws-save-discard" type="button">Bỏ thay đổi</button>
+              </span>
               <span class="small muted ws-undo-hint">Ctrl+Z hoàn tác · Ctrl+Shift+Z làm lại</span>
               <button class="btn btn-sm btn-ghost ws-delhh" id="ws-delhh" type="button"
                       title="Xoá hộ này khỏi danh sách (không xoá dữ liệu gốc)">Xoá hộ</button>
@@ -1219,19 +1303,18 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             </label>
           </div>`;
 
+        midBody.querySelector('#ws-save-retry').addEventListener('click', retrySaves);
+        midBody.querySelector('#ws-save-discard').addEventListener('click', discardSaves);
+        if (saveState.pending.size) setSave(`Còn ${saveState.pending.size} thay đổi chưa lưu`, 'err');
+        else if (saved) setSave('Đã lưu', 'ok');
+
         // --- sửa hộ ---
         const hhName = midBody.querySelector('#ws-hh-name');
         const hhAddr = midBody.querySelector('#ws-hh-addr');
         const watchHousehold = (el, field) => {
-            let timer = null;
             el.addEventListener('input', () => {
-                clearTimeout(timer);
-                const value = el.value;
-                setSave('Chưa lưu…', 'dirty');
-                timer = setTimeout(() => {
-                    const before = { [field]: field === 'name' ? h.name || '' : h.address || '' };
-                    scheduleSave(`hh:${field}`, { kind: 'hh', body: { [field]: value }, before });
-                }, 400);
+                const before = { [field]: state.hh[field] || '' };
+                scheduleSave(`hh:${field}`, { kind: 'hh', body: { [field]: el.value }, before });
             });
         };
         watchHousehold(hhName, 'name');
@@ -1241,29 +1324,12 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         const cereDate = midBody.querySelector('#ws-cere-date');
         const cereTime = midBody.querySelector('#ws-cere-time');
         const watchCeremony = (el, field) => {
-            let timer = null;
-            el.addEventListener('input', () => {
-                clearTimeout(timer);
-                const value = el.value;
+            const queueEdit = () => {
                 const before = { [field]: state.ceremony?.[field] || '' };
-                setSave('Chưa lưu…', 'dirty');
-                timer = setTimeout(() => {
-                    if (String(value) === String(before[field])) {
-                        setSave('Không đổi', 'ok');
-                        return;
-                    }
-                    scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before });
-                }, 400);
-            });
-            el.addEventListener('change', () => {
-                clearTimeout(timer);
-                const value = el.value;
-                if (String(value) === String(state.ceremony?.[field] || '')) {
-                    setSave('Không đổi', 'ok');
-                    return;
-                }
-                scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: value }, before: { [field]: state.ceremony?.[field] || '' } });
-            });
+                scheduleSave(`cere:${field}`, { kind: 'cere', body: { [field]: el.value }, before });
+            };
+            el.addEventListener('input', queueEdit);
+            el.addEventListener('change', queueEdit);
         };
         watchCeremony(cereDate, 'ngayCung');
         watchCeremony(cereTime, 'gioCung');
@@ -1273,20 +1339,12 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         cereNoi.addEventListener('change', () => {
             const value = cereNoi.value || null;
             const before = state.ceremony?.noiCungId || null;
-            if (String(value || '') === String(before || '')) {
-                setSave('Không đổi', 'ok');
-                return;
-            }
             scheduleSave('cere:noiCungId', { kind: 'cere', body: { noiCungId: value }, before: { noiCungId: before } });
         });
         const cereNgach = midBody.querySelector('#ws-cere-ngach');
         cereNgach.addEventListener('change', () => {
             const value = cereNgach.value ? [cereNgach.value] : [];
             const before = state.ceremony?.ngachSoIds || [];
-            if (value.join(',') === before.join(',')) {
-                setSave('Không đổi', 'ok');
-                return;
-            }
             scheduleSave('cere:ngachSoIds', { kind: 'cere', body: { ngachSoIds: value }, before: { ngachSoIds: before } });
         });
 
@@ -1299,34 +1357,31 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 const p = personOf(id);
                 if (!p) return;
                 const value = read();
-                if (String(value) === String(displayValue(p, field))) return; // không đổi
+                const key = `${id}:${field}`;
                 const before = bodyForPerson(p, field, displayValue(p, field));
                 const body = bodyForPerson(p, field, value);
-                scheduleSave(`${id}:${field}`, { kind: 'person', id, body, before });
+                scheduleSave(key, { kind: 'person', id, field, body, before });
             };
-            el.addEventListener('input', () => {
-                if (el.tagName === 'INPUT' && (el.type === 'text' || !el.type)) {
-                    setSave('Chưa lưu…', 'dirty');
-                    clearTimeout(el._t);
-                    el._t = setTimeout(commit, 500);
-                }
-            });
-            el.addEventListener('change', commit);
-            if (field === 'year') {
+            if (el.tagName === 'INPUT' && el.type === 'text') {
                 el.addEventListener('input', () => {
-                    el.value = el.value.replace(/\D/g, '').slice(0, 4);
+                    if (field === 'year') el.value = el.value.replace(/\D/g, '').slice(0, 4);
+                    commit();
                 });
             }
+            el.addEventListener('change', commit);
         });
 
         midBody.querySelector('#ws-addperson').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
             btn.disabled = true;
+            midBody.inert = true;
             try {
+                if (!await drainSaves()) return;
                 await HH.addPerson(state.hhId, { fullName: 'Tín chủ mới', printable: true });
                 const out = await HH.persons(state.hhId);
                 state.persons = out.items || [];
                 paintMid();
+                midBody.inert = false;
                 const inputs = midBody.querySelectorAll('.ws-edit-name');
                 const last = inputs[inputs.length - 1];
                 if (last) {
@@ -1337,6 +1392,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             } catch (err) {
                 toast(`Không thêm được tín chủ: ${err?.message || 'lỗi'}`, 'err');
             } finally {
+                midBody.inert = false;
                 btn.disabled = false;
             }
         });
@@ -1348,14 +1404,19 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 return;
             }
             btn.disabled = true;
+            midBody.inert = true;
             try {
+                if (!await drainSaves()) return;
                 await HH.remove(state.hhId);
+                state.previewAbort?.abort();
+                saveState.undo.length = 0;
+                saveState.redo.length = 0;
                 state.hhId = null;
                 state.hh = null;
                 state.persons = [];
                 state.addresses = [];
                 state.ceremony = null;
-                history.replaceState(null, '', '#/w');
+                replaceRoute('#/w');
                 paintMid();
                 paintStageInfo();
                 const frame = root.querySelector('#ws-iframe');
@@ -1368,6 +1429,8 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 await loadList(qInput.value.trim());
             } catch (err) {
                 toast(`Không xoá được hộ: ${err?.message || 'lỗi'}`, 'err');
+            } finally {
+                midBody.inert = false;
                 btn.disabled = false;
             }
         });
@@ -1382,8 +1445,10 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 const label = person ? nameOf(person) : 'tín chủ này';
                 if (!window.confirm(`Xoá ${label} khỏi hộ?`)) return;
                 btn.disabled = true;
+                midBody.inert = true;
                 try {
-                    await PERSONS.remove(btn.dataset.id, { rev: Number(btn.dataset.rev) || 0 });
+                    if (!await drainSaves()) return;
+                    await PERSONS.remove(btn.dataset.id, { rev: Number(person?.rev) || 0 });
                     const out = await HH.persons(state.hhId);
                     state.persons = out.items || [];
                     paintMid();
@@ -1391,8 +1456,10 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                     schedulePreviewRefresh();
                 } catch (err) {
                     toast(`Không xoá được tín chủ: ${err?.message || 'lỗi'}`, 'err');
-                    btn.disabled = false;
                     if (err?.status === 409) await loadHousehold(state.hhId);
+                } finally {
+                    midBody.inert = false;
+                    btn.disabled = false;
                 }
             });
         }
@@ -1404,7 +1471,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             if (t) {
                 state.langOverride = t.lang;
                 store.set(K_LANG, state.langOverride);
-                paintMid();
+                midBody.querySelector('#ws-lang').value = t.lang;
             }
             paintStageInfo();
             renderPreview({ force: true });
@@ -1441,10 +1508,16 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
         state.detailAbort = new AbortController();
         const signal = state.detailAbort.signal;
 
+        state.previewAbort?.abort();
+        btnPdf.disabled = true;
+        btnEdit.disabled = true;
+        btnReload.hidden = true;
+        previewBox.innerHTML = skeleton(3);
         state.hhId = id;
+        state.hh = null;
         paintRows();
         // URL chia sẻ được nhưng KHÔNG kích hoạt router (replaceState không bắn hashchange).
-        history.replaceState(null, '', `#/w/${id}`);
+        replaceRoute(`#/w/${id}`);
 
         setStatus('Đang tải hộ…', 'busy');
         try {
@@ -1466,6 +1539,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
             if (err?.name === 'AbortError' || seq !== state.seq) return;
             setStatus(`Không tải được hộ: ${err?.message || 'lỗi không xác định'}`, 'err');
             midBody.innerHTML = errorBox(err, retryBtn);
+            previewBox.innerHTML = '';
             midBody.querySelector('[data-retry]')?.addEventListener('click', () => loadHousehold(id));
         }
     };
@@ -1512,18 +1586,20 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     const renderPreview = async ({ force = false, seq = state.seq } = {}) => {
         const tpl = activeTemplate();
-        if (!state.hh || !tpl) return;
+        state.previewAbort?.abort();
+        if (!state.hh || !tpl) {
+            previewBox.innerHTML = '';
+            return;
+        }
         // hộ chưa có tín chủ thì engine không dựng được sớ — báo hướng dẫn thay vì gọi API rồi lỗi 422
         if (!state.persons.length) {
-            const frame = root.querySelector('#ws-iframe');
-            if (frame) frame.removeAttribute('srcdoc');
+            previewBox.innerHTML = '';
             btnPdf.disabled = true;
             btnEdit.disabled = true;
             btnReload.hidden = true;
             setStatus('Hộ chưa có tín chủ — thêm tín chủ để dựng sớ.');
             return;
         }
-        if (state.previewAbort) state.previewAbort.abort();
         state.previewAbort = new AbortController();
         const signal = state.previewAbort.signal;
 
@@ -1550,7 +1626,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
                 sandbox="allow-same-origin allow-scripts"></iframe></div>`;
             const f = previewBox.querySelector('#ws-iframe');
             f.addEventListener('load', () => {
-                if (seq !== state.seq) return;
+                if (signal.aborted || seq !== state.seq) return;
                 applyPaperBackground(f);
                 fitPreview(f);
                 // Chỉ báo "sẵn sàng" khi iframe đã thực sự vẽ xong.
@@ -1580,20 +1656,28 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     const exportPdf = async () => {
         const tpl = activeTemplate();
-        if (!state.hh || !tpl) return;
+        if (!state.hh || !tpl || midBody.inert) return;
+        const { hhId, paper } = state;
+        const name = state.hh.name;
+        const lang = activeLang();
         await busy(btnPdf, async () => {
+            if (!await drainSaves()) {
+                toast('Lưu thay đổi trước khi xuất PDF.', 'warn');
+                return;
+            }
+            if (hhId !== state.hhId) return;
             btnPdf.textContent = 'Đang tạo PDF…';
             setStatus('Đang tạo PDF…', 'busy');
             try {
                 const blob = await RENDER.pdf({
                     templateId: Number(tpl.id),
-                    householdId: state.hhId,
-                    lang: activeLang(),
-                    paper: state.paper,
+                    householdId: hhId,
+                    lang,
+                    paper,
                 });
                 const safe = (s) => String(s || '').replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 60);
-                downloadBlob(blob, `${safe(state.hh.name || 'ho')}-${safe(tpl.name)}.pdf`);
-                setStatus('Đã xuất PDF', 'ok', `${Math.round(blob.size / 1024)} KB · khổ ${state.paper}`);
+                downloadBlob(blob, `${safe(name || 'ho')}-${safe(tpl.name)}.pdf`);
+                if (hhId === state.hhId) setStatus('Đã xuất PDF', 'ok', `${Math.round(blob.size / 1024)} KB · khổ ${paper}`);
                 toast('Đã xuất PDF');
             } catch (err) {
                 const msg =
@@ -1610,9 +1694,30 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     /* ---------- chọn hộ ---------- */
 
-    const selectHousehold = (id) => {
-        if (!id || id === state.hhId) return;
-        loadHousehold(id);
+    let selectionEpoch = 0;
+    let switching = false;
+    const selectHousehold = async (id) => {
+        if (!id || (midBody.inert && !switching)) return;
+        const epoch = ++selectionEpoch;
+        switching = true;
+        midBody.inert = true;
+        try {
+            clearTimeout(saveState.timer);
+            if (!await drainSaves()) {
+                if (epoch === selectionEpoch) toast('Lưu hoặc bỏ thay đổi trước khi chuyển hộ.', 'warn');
+                return;
+            }
+            if (epoch !== selectionEpoch || id === state.hhId || !root.isConnected) return;
+            saveState.undo.length = 0;
+            saveState.redo.length = 0;
+            clearTimeout(previewTimer);
+            await loadHousehold(id);
+        } finally {
+            if (epoch === selectionEpoch) {
+                switching = false;
+                midBody.inert = false;
+            }
+        }
     };
 
     /** Chọn/bỏ chọn nhiều hộ; shift để chọn khoảng liên tục trong danh sách đang thấy. */
@@ -1779,7 +1884,7 @@ export async function mountWorkspace({ params, main, setTitle, setActions }) {
 
     // Ctrl+Z / Ctrl+Shift+Z (+ Ctrl+Y) — bỏ qua khi đang gõ trong ô nhập.
     const onKey = (e) => {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        if (midBody.inert || hasUnsaved() || !(e.ctrlKey || e.metaKey) || e.altKey) return;
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
         const k = (e.key || '').toLowerCase();

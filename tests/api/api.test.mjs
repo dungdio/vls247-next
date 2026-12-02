@@ -286,6 +286,28 @@ test('sửa tín chủ: rev tăng, rev cũ -> 409 kèm bản hiện tại', asyn
     assert.equal(readBack.json().items[0].properName.surname, '陳');
 });
 
+test('D9: lưu và xoá xưng hô, tuổi chước của tín chủ', async () => {
+    const list = await app.inject({ method: 'GET', url: `/v1/households/${householdId}/persons`, headers: auth() });
+    const current = list.json().items.find((p) => p.id === personId);
+    const xungHoId = String(new ObjectId());
+    const update = (payload) => app.inject({
+        method: 'PATCH', url: `/v1/persons/${personId}`, headers: auth(), payload,
+    });
+    const saved = await update({ rev: current.rev, xungHoId, tuoiChuoc: 61 });
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().xungHoId, xungHoId);
+    assert.equal(saved.json().tuoiChuoc, 61);
+
+    const legacy = await db.db.collection('tinchus').findOne({ _id: new ObjectId(personId) });
+    assert.equal(String(legacy.xungHo), xungHoId);
+    assert.equal(legacy.tuoiChuoc, 61);
+
+    const cleared = await update({ rev: saved.json().rev, xungHoId: null, tuoiChuoc: 0 });
+    assert.equal(cleared.statusCode, 200, cleared.body);
+    assert.equal(cleared.json().xungHoId, null);
+    assert.equal(cleared.json().tuoiChuoc, 0);
+});
+
 test('tín chủ: id sai, cross-tenant, thiếu rev, thiếu tên', async () => {
     const badId = await app.inject({ method: 'PATCH', url: '/v1/persons/khong-phai-id', headers: auth(), payload: { rev: 0 } });
     assert.equal(badId.statusCode, 404);
@@ -354,12 +376,16 @@ test('cung: put tạo mới rồi cập nhật, ngày sai -> 400, rev lệch -> 
     assert.equal(put.json().gioCung, 'thìn');
     assert.equal(put.json().rev, 0);
 
+    const noiCungId = String(new ObjectId());
+    const ngachSoId = String(new ObjectId());
     const upd = await app.inject({
         method: 'PUT', url: `/v1/households/${householdId}/ceremony`, headers: auth(),
-        payload: { rev: 0, gioCung: 'tỵ' },
+        payload: { rev: 0, gioCung: 'tỵ', noiCungId, ngachSoIds: [ngachSoId] },
     });
     assert.equal(upd.statusCode, 200, upd.body);
     assert.equal(upd.json().gioCung, 'tỵ');
+    assert.equal(upd.json().noiCungId, noiCungId);
+    assert.deepEqual(upd.json().ngachSoIds, [ngachSoId]);
     assert.equal(upd.json().rev, 1);
 
     const badDate = await app.inject({
@@ -679,4 +705,73 @@ test('sao/hạn/bát quái: ?astro=1 không lỗi khi engine chưa nạp, giữ 
     const withAstro = await app.inject({ method: 'GET', url: `/v1/households/${hhId}/persons?astro=1`, headers: auth() });
     assert.equal(withAstro.statusCode, 200);
     assert.equal(withAstro.json().items.length, 1);
+});
+
+test('API trước frontend: nhập/xuất hộ, chính tiến/gia tiên, tìm và khôi phục', async () => {
+    const templateId = FIXTURE.templateIds[0];
+    const archive = {
+        version: 1,
+        household: { name: 'Hộ [Sao lưu]', address: 'Địa chỉ thử' },
+        persons: [
+            { properName: { lastname: 'Nhập' }, isHead: true, printable: true },
+            { properName: { lastname: 'Ẩn' }, printable: false },
+        ],
+        addresses: [{ rows: [{ dvhc: 'Hà Nội', diaChi: 'Địa chỉ thử' }] }],
+        ceremony: { ngayCung: '2026-12-03', gioCung: '9h sáng' },
+        common: { tienMaChung: [], kinhChung: [] },
+        chinhTien: [{ properName: { lastname: 'Tiến' }, yearOfDeath: 2019 }],
+        giaTien: [{ properName: { lastname: 'Tiên' }, dateOfDeath: '20-10-2019' }],
+        overrides: [{ templateId, cells: { 1: { content: { update: { after: { qn: 'Thử' } } } } } }],
+    };
+    const importArchive = (payload, key = 'archive-fixture') => app.inject({
+        method: 'POST', url: '/v1/households/import', headers: { ...auth(), 'idempotency-key': key }, payload,
+    });
+    const replies = await Promise.all([importArchive(archive), importArchive(archive)]);
+    assert.deepEqual(replies.map((r) => r.statusCode).sort(), [200, 201], replies.map((r) => r.body).join('\n'));
+    const saved = replies[0].json();
+    const id = saved.id;
+    assert.equal(replies[1].json().id, id);
+    assert.equal(saved.personCount, 1);
+    assert.equal((await importArchive({ ...archive, persons: [] })).statusCode, 409);
+
+    const call = (method, url, payload) => app.inject({ method, url, headers: auth(), payload });
+    const ctx = (await call('GET', `/v1/households/${id}/context`)).json();
+    assert.equal(ctx.persons.length, 2);
+    assert.equal(ctx.persons[0].householdId, id);
+    assert.equal(ctx.chinhTien[0].properName.lastname, 'Tiến');
+    assert.equal(ctx.giaTien[0].dateOfDeath, '20-10-2019');
+    const out = await call('GET', `/v1/households/${id}/export`);
+    assert.equal(out.statusCode, 200);
+    assert.equal(out.headers['cache-control'], 'no-store');
+    assert.equal(out.json().household.id, undefined);
+    assert.deepEqual(out.json().overrides, archive.overrides);
+    const clone = await importArchive(out.json(), 'archive-clone');
+    assert.equal(clone.statusCode, 201, clone.body);
+    assert.notEqual(clone.json().id, id);
+
+    const personSearch = await call('GET', '/v1/search?q=' + encodeURIComponent('Nhập'));
+    assert.ok(personSearch.json().persons.some((p) => p.householdId === id));
+    const findArchive = () => call('GET', '/v1/search?q=' + encodeURIComponent('[Sao lưu]'));
+    assert.ok((await findArchive()).json().households.some((h) => h.id === id));
+    await call('DELETE', `/v1/households/${id}`);
+    assert.ok(!(await findArchive()).json().households.some((h) => h.id === id));
+    const trash = await call('GET', '/v1/households?active=deleted');
+    assert.ok(trash.json().items.some((h) => h.id === id));
+    await call('PATCH', `/v1/households/${id}`, { active: true });
+    assert.ok((await findArchive()).json().households.some((h) => h.id === id));
+
+    const invalid = await importArchive({
+        ...archive, household: { name: 'Hộ nhập lỗi' }, giaTien: [{ dateOfDeath: 'sai' }],
+    }, 'invalid-archive');
+    assert.equal(invalid.statusCode, 400, invalid.body);
+    assert.equal(await db.db.collection('khachhangs').countDocuments({ hoCung: 'Hộ nhập lỗi' }), 0);
+
+    const other = await app.inject({
+        method: 'POST', url: '/v1/auth/register', payload: { email: 'archive-other@test.local', password: 'matkhau123' },
+    });
+    const otherHeaders = { authorization: `Bearer ${other.json().token}` };
+    const deny = await app.inject({ method: 'GET', url: `/v1/households/${id}/export`, headers: otherHeaders });
+    assert.equal(deny.statusCode, 404);
+    const hidden = await app.inject({ method: 'GET', url: '/v1/search?q=' + encodeURIComponent('Nhập'), headers: otherHeaders });
+    assert.equal(hidden.json().persons.length, 0);
 });

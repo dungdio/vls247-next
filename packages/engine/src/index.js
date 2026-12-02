@@ -20,13 +20,23 @@ import { setAccess, getAccess, ACCESS_KEYS } from '../vendor/server/data/access'
 import { setLoaders } from '../vendor/server/data/loaders';
 import { snapshotLoaders } from './snapshot/record';
 import { decode } from './snapshot/codec';
-import { buildSnapshot, pickOutput, SNAPSHOT_VERSION } from './snapshot/build';
+import { buildSnapshot as recordSnapshot, pickOutput, SNAPSHOT_VERSION } from './snapshot/build';
 import common from '../vendor/server/utils/common';
 
-export { ACCESS_KEYS, getAccess, buildSnapshot, SNAPSHOT_VERSION };
+export { ACCESS_KEYS, getAccess, SNAPSHOT_VERSION };
 export { encode, decode, assertJsonSafe } from './snapshot/codec';export { SnapshotMissingError, snapshotLoaders } from './snapshot/record';
 // dùng cho test/probe: thay nguồn dữ liệu (modelsLoaders = bản đọc DB mặc định)
 export { setLoaders, getLoaders, modelsLoaders } from '../vendor/server/data/loaders';
+
+// The legacy render core changes shared loaders and a shared inspection hook.
+let renderTail = Promise.resolve();
+const runRender = (work) => {
+    const result = renderTail.then(work);
+    renderTail = result.catch(() => {});
+    return result;
+};
+
+export const buildSnapshot = (opts) => runRender(() => recordSnapshot(opts));
 
 const REQUIRED = ACCESS_KEYS;
 
@@ -46,18 +56,20 @@ export const init = async ({ access, dictSource } = {}) => {
     return true;
 };
 
-export const render = async (longSoId, familyId, { lang = 'songngu', isPreview = false, cells = null } = {}) => {
+const renderCore = async (longSoId, familyId, { lang = 'songngu', isPreview = false, cells = null } = {}) => {
     const cellsCfgRT = formatCellsCRT(structuredClone(cells || {}), lang);
     const out = await renderLongso(longSoId, familyId, cellsCfgRT, {}, isPreview);
     return pickOutput(out);
 };
+
+export const render = (...args) => runRender(() => renderCore(...args));
 
 /**
  * Render thuần từ snapshot: mọi dữ liệu lấy trong `snapshot.records`, không truy vấn DB.
  * Thiếu dữ liệu -> SnapshotMissingError (không render ra bản thiếu).
  * `cells` (override nội dung ô) ưu tiên tham số truyền vào, sau đó `snapshot.cells`.
  */
-export const renderSnapshot = async (snapshot, { longsoId, familyId, lang, isPreview = false, cells } = {}) => {
+const renderFrozen = async (snapshot, { longsoId, familyId, lang, isPreview = false, cells } = {}) => {
     if (!snapshot || !snapshot.records) throw new Error('renderSnapshot: snapshot không hợp lệ');
     if (snapshot.v !== SNAPSHOT_VERSION) {
         throw new Error(`renderSnapshot: snapshot version ${snapshot.v} không hỗ trợ (cần ${SNAPSHOT_VERSION})`);
@@ -70,12 +82,14 @@ export const renderSnapshot = async (snapshot, { longsoId, familyId, lang, isPre
     const restore = setLoaders(snapshotLoaders(snapshot.records));
     try {
         const cellsRT = formatCellsCRT(structuredClone(decode(cellOverrides || {})), cellLang);
-        const out = await renderLongso(id, family, cellsRT, {}, isPreview);
+        const out = await renderLongso(id, family, cellsRT, { printLayout: snapshot.printLayout }, isPreview);
         return pickOutput(out);
     } finally {
         restore();
     }
 };
+
+export const renderSnapshot = (...args) => runRender(() => renderFrozen(...args));
 
 export const describe = (lshtml) => {
     if (!lshtml) return { kind: 'null', pages: 0, htmlLength: 0 };
@@ -100,7 +114,7 @@ export const describe = (lshtml) => {
  * Kết quả: `{ worships: [{ name, lang, kind, editable, cells: [{ id, qn, nom, static }] }] }`
  * `id` = chỉ số ô trong `cellsConfigRuntime` — chính là khoá mà PUT override dùng.
  */
-export const inspectCells = async ({ longsoId, familyId, lang = 'songngu', isPreview = true, cells = null } = {}) => {
+export const inspectCells = ({ longsoId, familyId, lang = 'songngu', isPreview = true, cells = null } = {}) => runRender(async () => {
     if (longsoId === undefined || longsoId === null) throw new Error('inspectCells: thiếu longsoId');
     if (familyId === undefined || familyId === null) throw new Error('inspectCells: thiếu familyId');
 
@@ -123,12 +137,12 @@ export const inspectCells = async ({ longsoId, familyId, lang = 'songngu', isPre
         });
     };
     try {
-        await render(longsoId, familyId, { lang, isPreview, cells });
+        await renderCore(longsoId, familyId, { lang, isPreview, cells });
     } finally {
         engine.cellsHook = previousHook || null;
     }
     return { worships: collected };
-};
+});
 
 /**
  * Sao / hạn / bát quái của một tín chủ.
