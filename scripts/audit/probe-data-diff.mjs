@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /** So sâu dữ liệu vls ↔ vls2 cho các mẫu FAIL: khác ở đâu, có khác không. Chỉ đọc. */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
